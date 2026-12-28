@@ -2,6 +2,7 @@ import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 
 import { envConfigs } from '@/config';
+import { isSiteOrigin } from '@/lib/request-security';
 
 import { authenticateAdmin } from './auth';
 import { availableOperations } from './discovery';
@@ -14,7 +15,7 @@ export async function handleAdminMcp(request: Request) {
     if (!request.headers.get('authorization'))
       throw new AdminError('Admin bearer token required', 401);
     const origin = request.headers.get('origin');
-    if (origin && origin !== new URL(request.url).origin)
+    if (origin && !isSiteOrigin(request, origin))
       throw new AdminError('Origin not allowed', 403);
     const actor = await authenticateAdmin(request);
     const site = envConfigs.app_name || 'My App';

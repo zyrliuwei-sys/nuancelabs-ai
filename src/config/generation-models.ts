@@ -259,6 +259,24 @@ export function generationCredits(
   return Math.ceil(Number((rate * seconds * CREDIT_MULTIPLIER).toFixed(4)));
 }
 
+/** The longest single clip a number of credits can pay for. */
+export function longestClip(
+  credits: number,
+  resolution: string
+): { model: GenerationModel; seconds: number } | undefined {
+  return GENERATION_MODELS.flatMap((model) =>
+    model.credits[resolution]
+      ? model.durations.map((seconds) => ({
+          model,
+          seconds,
+          cost: generationCredits(model, { resolution, duration: seconds }),
+        }))
+      : []
+  )
+    .filter((clip) => clip.cost <= credits)
+    .sort((a, b) => b.seconds - a.seconds || a.cost - b.cost)[0];
+}
+
 export interface GenerationOptions {
   mode: GenerationMode;
   aspectRatio: string;

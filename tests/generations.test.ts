@@ -35,6 +35,7 @@ const { findTask, updateTask, AITaskStatus } =
 const {
   CREDIT_MULTIPLIER,
   generationCredits,
+  longestClip,
   GENERATION_MODELS,
   buildModelInput,
   modelEndpoint,
@@ -375,6 +376,24 @@ test('three billing types with three prices each stay well above the upstream co
     assert.equal(year.priceInCents * 10, month.priceInCents * 12 * 6, id);
     assert.equal(year.credits, month.credits * 12, id);
   }
+});
+
+test('a plan only promises a clip its own credits can pay for', () => {
+  const promise = (id: string) => {
+    const clip = longestClip(pricingCatalog[id].credits, '1080p')!;
+    const cost = generationCredits(clip.model, {
+      resolution: '1080p',
+      duration: clip.seconds,
+    });
+    assert.ok(cost <= pricingCatalog[id].credits, id);
+    return [clip.model.id, clip.seconds];
+  };
+  assert.deepEqual(promise('starter_monthly'), ['veo-3-1-lite', 8]);
+  assert.deepEqual(promise('pro_monthly'), ['kling-4-5-preview', 15]);
+  assert.deepEqual(promise('studio_monthly'), ['kling-4-5-preview', 30]);
+  for (const product of Object.values(pricingCatalog))
+    if (product.credits) promise(product.productId);
+  assert.equal(longestClip(10, '1080p'), undefined);
 });
 
 const still = {

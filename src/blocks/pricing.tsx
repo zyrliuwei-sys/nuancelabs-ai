@@ -9,6 +9,7 @@ import {
   GENERATION_MODELS,
   generationCredits,
   getGenerationModel,
+  longestClip,
   MAX_IMAGE_COUNT,
 } from '@/config/generation-models';
 import { pricingCatalog } from '@/config/pricing';
@@ -58,9 +59,6 @@ const maxResolution = (model: typeof clipModel) =>
   Object.keys(model.credits).reduce((a, b) =>
     parseInt(b) > parseInt(a) ? b : a
   );
-const longestModel = GENERATION_MODELS.reduce((a, b) =>
-  Math.max(0, ...b.durations) > Math.max(0, ...a.durations) ? b : a
-);
 const soundModel = getGenerationModel('seedance-2-5')!;
 
 /** Copy with its **key words** in bold, the rest in a quieter tone. */
@@ -137,6 +135,7 @@ export function Pricing({
             product.credits /
             (base.priceInCents / base.credits))
     );
+    const clip = longestClip(product.credits, '1080p');
     const monthlyPrice = yearly
       ? pricingCatalog[id.replace('_yearly', '_monthly')].priceInCents
       : 0;
@@ -190,17 +189,21 @@ export function Pricing({
         m['landing.pricing.image_size']({
           resolution: maxResolution(imageModel),
         }),
-        m['landing.pricing.video_size']({
-          seconds: Math.max(...longestModel.durations),
-          resolution: maxResolution(longestModel),
-        }),
+        // Only what the credits of this very plan can pay for.
+        clip &&
+          m['landing.pricing.video_size']({
+            seconds: clip.seconds,
+            model: clip.model.name,
+          }),
         m['landing.pricing.sound']({ model: soundModel.name }),
         m['landing.pricing.inputs'](),
         m['landing.pricing.versions']({ count: MAX_IMAGE_COUNT }),
         m['landing.pricing.effects']({ count: EFFECTS.length }),
         m['landing.pricing.failed_runs'](),
         m['landing.pricing.no_expiry'](),
-      ].map(emphasize),
+      ]
+        .filter((line) => !!line)
+        .map((line) => emphasize(line as string)),
       buttonText: product.plan
         ? m['landing.pricing.choose']({ name })
         : m['landing.pricing.buy_pack']({ credits }),

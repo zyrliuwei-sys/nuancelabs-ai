@@ -4,6 +4,7 @@ import { getAuth, getAuthCookiePrefix } from '@/core/auth';
 import { getConfig } from '@/modules/config/service';
 import { enforceMinIntervalRateLimit } from '@/lib/rate-limit';
 import { isAllowedAppProtocolUrl } from '@/lib/redirect';
+import { isSiteOrigin } from '@/lib/request-security';
 import { respData, respErr } from '@/lib/resp';
 
 function parseCookies(header: string | null): Record<string, string> {
@@ -27,7 +28,7 @@ function parseCookies(header: string | null): Record<string, string> {
  * via custom protocol URL (her://auth/callback?token=xxx).
  */
 async function POST({ request }: { request: Request }) {
-  if (request.headers.get('origin') !== new URL(request.url).origin)
+  if (!isSiteOrigin(request, request.headers.get('origin')))
     return respErr('Same-origin request required', { status: 403 });
   const limit = { intervalMs: 1000, keyPrefix: 'desktop-handoff' };
   const limited = enforceMinIntervalRateLimit(request, limit);

@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { getAuth } from '@/core/auth';
 import { parseClientEvent, recordEvent } from '@/modules/events/service';
 import { enforceMinIntervalRateLimit } from '@/lib/rate-limit';
+import { isSiteOrigin } from '@/lib/request-security';
 import { respErr, respOk } from '@/lib/resp';
 
 // Browser-reported product events (track() in @/lib/track). Only kinds
@@ -15,8 +16,7 @@ async function POST({ request }: { request: Request }) {
   });
   if (limited) return limited;
 
-  const origin = request.headers.get('origin');
-  if (!origin || origin !== new URL(request.url).origin)
+  if (!isSiteOrigin(request, request.headers.get('origin')))
     return respErr('Same-origin request required', { status: 403 });
 
   try {

@@ -67,6 +67,29 @@ test('browser session writes respect the requesting origin and private responses
   assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
 });
 
+test('the public origin is accepted behind a proxy that ends HTTPS', () => {
+  const before = process.env.VITE_APP_URL;
+  const foreign = (origin: string) =>
+    foreignSessionWrite(
+      new Request('http://app.example/api/generations', {
+        method: 'POST',
+        headers: { cookie: 'test=1', origin },
+      })
+    );
+  try {
+    process.env.VITE_APP_URL = 'https://app.example';
+    assert.equal(foreign('https://app.example'), false);
+    assert.equal(foreign('https://other.example'), true);
+    assert.equal(foreign('https://app.example.evil.test'), true);
+    assert.equal(foreign('null'), true);
+    process.env.VITE_APP_URL = 'http://localhost:3000';
+    assert.equal(foreign('http://localhost:3000'), true);
+  } finally {
+    if (before === undefined) delete process.env.VITE_APP_URL;
+    else process.env.VITE_APP_URL = before;
+  }
+});
+
 test('file signature and allowed image MIME must agree', async () => {
   const data = readFileSync('public/favicon-96.png');
   assert.equal(

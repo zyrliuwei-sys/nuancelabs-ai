@@ -16,6 +16,7 @@ import {
   signVisitor,
 } from '@/lib/operations-cookie';
 import { enforceMinIntervalRateLimit } from '@/lib/rate-limit';
+import { isSiteOrigin } from '@/lib/request-security';
 import { respErr, respOk } from '@/lib/resp';
 
 const inputSchema = z
@@ -30,7 +31,7 @@ const inputSchema = z
   .strict();
 
 async function POST({ request }: { request: Request }) {
-  if (request.headers.get('origin') !== new URL(request.url).origin)
+  if (!isSiteOrigin(request, request.headers.get('origin')))
     return respErr('Same-origin request required', { status: 403 });
   const limited = enforceMinIntervalRateLimit(request, {
     intervalMs: 500,

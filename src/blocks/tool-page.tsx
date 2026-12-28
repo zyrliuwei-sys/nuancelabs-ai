@@ -77,7 +77,9 @@ export function ToolPage({
             )}
           </section>
           <section className="section-gap grid gap-x-16 gap-y-8 lg:grid-cols-2">
-            <h2 className="display type-h2">{m['tool_page.tips_title']()}</h2>
+            <h2 className="display type-h2">
+              {tDynamic(`tool_page.tips_${kind}`)}
+            </h2>
             <ul>
               {[1, 2, 3].map((number) => (
                 <li
