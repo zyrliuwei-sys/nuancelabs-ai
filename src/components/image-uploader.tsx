@@ -487,12 +487,12 @@ export function ImageUploader({
                 </span>
               )}
               {item.status !== 'uploading' && (
-                <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/35 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+                <div className="bg-background/35 absolute inset-0 z-10 flex items-center justify-center opacity-100 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-fine:opacity-0">
                   <Button
                     type="button"
                     size="icon"
                     variant="secondary"
-                    className="bg-background/50 text-foreground hover:bg-background/50 h-10 w-10 rounded-full shadow-sm backdrop-blur focus-visible:ring-2 focus-visible:ring-white/70"
+                    className="bg-background text-foreground hover:bg-muted focus-visible:ring-ring h-10 w-10 rounded-full shadow-sm backdrop-blur focus-visible:ring-2"
                     onClick={() => openReplacePicker(item.id)}
                     aria-label="Replace image"
                   >
@@ -501,12 +501,12 @@ export function ImageUploader({
                 </div>
               )}
               {item.status === 'uploading' && (
-                <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/60 text-xs font-medium text-white">
+                <div className="bg-background/90 text-foreground absolute inset-0 z-10 flex items-center justify-center text-xs font-medium">
                   Uploading...
                 </div>
               )}
               {item.status === 'error' && (
-                <div className="absolute inset-0 z-10 flex items-center justify-center bg-red-500/70 text-xs font-medium text-white">
+                <div className="bg-background/90 text-destructive absolute inset-0 z-10 flex items-center justify-center text-xs font-medium">
                   Failed
                 </div>
               )}
@@ -514,7 +514,7 @@ export function ImageUploader({
                 type="button"
                 size="icon"
                 variant="destructive"
-                className="absolute top-2 right-2 z-20 h-7 w-7"
+                className="absolute top-1 right-1 z-20 size-10"
                 onClick={() => handleRemove(item.id)}
                 aria-label="Remove image"
               >

@@ -3,11 +3,13 @@ import { ArrowRight } from 'lucide-react';
 
 import { Link } from '@/core/i18n/navigation';
 import { envConfigs } from '@/config';
+import { publicPageHead } from '@/lib/seo';
 import { m } from '@/paraglide/messages.js';
-import { getLocale, locales, localizeUrl } from '@/paraglide/runtime.js';
+import { getLocale } from '@/paraglide/runtime.js';
 import { Footer } from '@/blocks/footer';
 import { Header } from '@/blocks/header';
 import { BlogCard } from '@/components/blog-card';
+import { SectionHeading } from '@/components/section-heading';
 import { formatPostDate } from '@/content/posts';
 import { getBlogPostsFn, getGuestPostsOpenFn } from '@/content/posts/server';
 
@@ -20,30 +22,12 @@ export const Route = createFileRoute('/blog/')({
     ]);
     return { locale, posts, guestPostsOpen };
   },
-  head: ({ loaderData }) => {
-    const locale = loaderData?.locale;
-    const urlFor = (loc: string) =>
-      localizeUrl(`${envConfigs.app_url}/blog`, { locale: loc as any }).href;
-    return {
-      meta: [
-        {
-          title: `${m['blog.title']({}, { locale: locale as any })} | ${envConfigs.app_name}`,
-        },
-        {
-          name: 'description',
-          content: m['blog.description']({}, { locale: locale as any }),
-        },
-      ],
-      links: [
-        { rel: 'canonical', href: urlFor(locale ?? 'en') },
-        ...locales.map((loc) => ({
-          rel: 'alternate',
-          hrefLang: loc,
-          href: urlFor(loc),
-        })),
-      ],
-    };
-  },
+  head: () =>
+    publicPageHead(
+      '/blog',
+      `${m['blog.title']()} | ${envConfigs.app_name}`,
+      m['blog.description']()
+    ),
   component: BlogPage,
 });
 
@@ -53,15 +37,14 @@ function BlogPage() {
   return (
     <div className="bg-background text-foreground flex min-h-screen flex-col">
       <Header />
-      <main className="flex-1 px-4 py-12 sm:px-6 sm:py-20">
-        <div className="mx-auto max-w-[1352px]">
+      <main className="pad flex-1 py-10 sm:pt-14 sm:pb-28">
+        <div>
           <div className="mb-12">
-            <h1 className="display text-4xl sm:text-6xl">
-              {m['blog.title']()}
-            </h1>
-            <p className="text-muted-foreground mt-5 max-w-xl text-lg leading-relaxed">
-              {m['blog.description']()}
-            </p>
+            <SectionHeading
+              as="h1"
+              title={m['blog.title']()}
+              text={m['blog.description']()}
+            />
             {guestPostsOpen && (
               <Link
                 href="/guest-post"
@@ -75,7 +58,7 @@ function BlogPage() {
           {posts.length === 0 ? (
             <p className="text-muted-foreground">{m['blog.no_posts']()}</p>
           ) : (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
               {posts.map((post) => (
                 <BlogCard
                   key={post.slug}

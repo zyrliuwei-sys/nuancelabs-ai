@@ -24,7 +24,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 
 /**
- * Floating support button (bottom-right) that opens a quick ticket form.
+ * Header support button (floating on wide screens) that opens a quick ticket form.
  * Drop into any page or layout: <SupportWidget />
  *
  * Requires login — unauthenticated users get a sign-in prompt instead.
@@ -39,6 +39,7 @@ export function SupportWidget() {
   const [uploaderKey, setUploaderKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const features = useUserFeatures();
+  const supportEmail = m['common.support.email']();
   // The feature switches load in the browser and can arrive before this part of
   // the page hydrates, so wait for mount to match the server's empty output.
   const [mounted, setMounted] = useState(false);
@@ -74,22 +75,28 @@ export function SupportWidget() {
         aria-label={m['common.support.open_label']()}
         onClick={() => setOpen(true)}
         className={cn(
-          'fixed right-6 bottom-6 z-50 size-12 rounded-full',
-          'bg-primary text-primary-foreground shadow-lg',
+          'size-10 rounded-full xl:fixed xl:right-5 xl:bottom-5 xl:z-40 xl:size-12',
+          'hover:bg-muted xl:bg-foreground xl:hover:bg-foreground xl:text-background xl:shadow-lg',
           'flex items-center justify-center',
-          'transition-all hover:scale-105 hover:shadow-xl'
+          'transition-opacity hover:opacity-85'
         )}
       >
         {open ? <X className="size-5" /> : <LifeBuoy className="size-5" />}
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{m['common.support.title']()}</DialogTitle>
             <DialogDescription>
               {m['common.support.description']()}
             </DialogDescription>
+            <a
+              href={`mailto:${supportEmail}`}
+              className="text-sm underline underline-offset-4"
+            >
+              {supportEmail}
+            </a>
           </DialogHeader>
 
           {!isPending && !session?.user ? (

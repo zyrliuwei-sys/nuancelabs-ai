@@ -4,10 +4,13 @@
  * price a user sees is the price they pay. The server never trusts a cost,
  * endpoint or model id from the request; it looks everything up here.
  *
- * `credits` follow SeeAPI's published rates one to one (1 credit here = 1
- * SeeAPI credit, rounded up per run). Update them when the upstream price
- * changes: https://www.seeapi.com/api-pricing/
+ * `credits` are SeeAPI's published rates: what one run costs us. Users pay
+ * CREDIT_MULTIPLIER times that (see `generationCredits`). Update the rates when
+ * the upstream price changes: https://www.seeapi.com/api-pricing/
  */
+
+/** User credits charged for each SeeAPI credit a run costs. */
+export const CREDIT_MULTIPLIER = 8;
 
 export type MediaType = 'video' | 'image';
 export const GENERATION_MODES = [
@@ -15,6 +18,8 @@ export const GENERATION_MODES = [
   'image-to-video',
   'text-to-image',
   'image-to-image',
+  // A clip guided by a sound file, with an optional picture of the subject.
+  'reference-to-video',
 ] as const;
 export type GenerationMode = (typeof GENERATION_MODES)[number];
 
@@ -24,7 +29,7 @@ export interface GenerationModel {
   mediaType: MediaType;
   modes: GenerationMode[];
   aspectRatios: string[];
-  /** Resolution -> credits, per second or per run (see `billing`). */
+  /** Resolution -> SeeAPI credits, per second or per run (see `billing`). */
   credits: Record<string, number>;
   billing: 'second' | 'run';
   /** Selectable clip lengths in seconds. Videos only. */
@@ -35,13 +40,20 @@ export interface GenerationModel {
   audio?: boolean;
   /** How the endpoint takes the source image. */
   imageField: 'first_frame_image' | 'input_images';
-  /** Image runs follow the source image's shape instead of a chosen ratio. */
-  adaptiveFromImage?: boolean;
+  /**
+   * Image runs follow the source image's shape instead of a chosen ratio.
+   * 'omit': the endpoint has no ratio field at all.
+   */
+  adaptiveFromImage?: 'adaptive' | 'omit';
+  /** Endpoint ids that differ from the mode name. */
+  endpoints?: Partial<Record<GenerationMode, string>>;
   /** Source image formats the endpoint accepts (file extensions). */
   imageFormats: string[];
+  /** Not offered yet: hidden everywhere and refused by the server. */
+  held?: boolean;
 }
 
-export const GENERATION_MODELS: GenerationModel[] = [
+const ALL_MODELS: GenerationModel[] = [
   {
     id: 'veo-3-1-lite',
     name: 'Veo 3.1 Lite',
@@ -71,43 +83,112 @@ export const GENERATION_MODELS: GenerationModel[] = [
     imageFormats: ['jpg', 'png'],
   },
   {
-    id: 'seedance-2-5-flash',
-    name: 'Seedance 2.5 Flash',
+    id: 'kling-4-5-preview',
+    name: 'Kling 4.5 Preview',
     mediaType: 'video',
     modes: ['text-to-video', 'image-to-video'],
     aspectRatios: ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'],
+    credits: { '480p': 11.98, '1080p': 48.19 },
+    billing: 'second',
+    durations: [5, 10, 15, 30],
+    defaultDuration: 5,
+    defaultResolution: '480p',
+    imageField: 'first_frame_image',
+    adaptiveFromImage: 'omit',
+    imageFormats: ['jpg', 'png'],
+  },
+  {
+    id: 'seedance-2-5-flash',
+    name: 'Seedance 2.5 Flash',
+    mediaType: 'video',
+    modes: ['text-to-video', 'image-to-video', 'reference-to-video'],
+    aspectRatios: ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'],
     credits: { '480p': 24.69, '720p': 54.72 },
     billing: 'second',
-    durations: [5, 10, 15],
+    durations: [5, 8, 10, 12, 15],
     defaultDuration: 5,
     defaultResolution: '480p',
     audio: true,
     imageField: 'first_frame_image',
-    adaptiveFromImage: true,
+    adaptiveFromImage: 'adaptive',
     imageFormats: ['jpg', 'png', 'webp'],
   },
   {
     id: 'seedance-2-5',
     name: 'Seedance 2.5',
     mediaType: 'video',
-    modes: ['text-to-video', 'image-to-video'],
+    modes: ['text-to-video', 'image-to-video', 'reference-to-video'],
     aspectRatios: ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'],
     credits: { '480p': 38, '720p': 85, '1080p': 211 },
     billing: 'second',
-    durations: [5, 10, 15],
+    durations: [5, 8, 10, 12, 15],
     defaultDuration: 5,
     defaultResolution: '720p',
     audio: true,
     imageField: 'first_frame_image',
-    adaptiveFromImage: true,
+    adaptiveFromImage: 'adaptive',
     imageFormats: ['jpg', 'png', 'webp'],
+  },
+  {
+    id: 'seedance-2-6',
+    name: 'Seedance 2.6',
+    // Held until it has had a real test run.
+    held: true,
+    mediaType: 'video',
+    modes: ['text-to-video', 'image-to-video', 'reference-to-video'],
+    aspectRatios: ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'],
+    credits: { '720p': 89, '1080p': 224 },
+    billing: 'second',
+    durations: [5, 8, 10, 12, 15],
+    defaultDuration: 5,
+    defaultResolution: '720p',
+    audio: true,
+    imageField: 'first_frame_image',
+    adaptiveFromImage: 'adaptive',
+    imageFormats: ['jpg', 'png', 'webp'],
+  },
+  {
+    id: 'nano-banana-3',
+    name: 'Nano Banana 3',
+    mediaType: 'image',
+    modes: ['text-to-image', 'image-to-image'],
+    aspectRatios: [
+      '16:9',
+      '9:16',
+      '1:1',
+      '4:3',
+      '3:4',
+      '3:2',
+      '2:3',
+      '5:4',
+      '4:5',
+      '21:9',
+    ],
+    credits: { '1K': 10.68, '2K': 16.02, '4K': 24.04, '8K': 48.06 },
+    billing: 'run',
+    durations: [],
+    defaultResolution: '1K',
+    imageField: 'input_images',
+    imageFormats: ['jpg', 'png', 'webp'],
+    endpoints: { 'image-to-image': 'image-edit' },
   },
   {
     id: 'nano-banana-2',
     name: 'Nano Banana 2',
     mediaType: 'image',
     modes: ['text-to-image', 'image-to-image'],
-    aspectRatios: ['16:9', '9:16', '1:1', '4:3', '3:4', '21:9'],
+    aspectRatios: [
+      '16:9',
+      '9:16',
+      '1:1',
+      '4:3',
+      '3:4',
+      '3:2',
+      '2:3',
+      '5:4',
+      '4:5',
+      '21:9',
+    ],
     credits: { '1K': 12, '2K': 18, '4K': 26 },
     billing: 'run',
     durations: [],
@@ -117,7 +198,11 @@ export const GENERATION_MODELS: GenerationModel[] = [
   },
 ];
 
+export const GENERATION_MODELS = ALL_MODELS.filter((model) => !model.held);
+
 export const MAX_PROMPT_LENGTH = 2000;
+/** Images one request can ask for. Each is charged and refunded on its own. */
+export const MAX_IMAGE_COUNT = 4;
 
 export const modeMediaType = (mode: GenerationMode): MediaType =>
   mode.endsWith('video') ? 'video' : 'image';
@@ -132,17 +217,46 @@ export function modelsForMode(mode: GenerationMode): GenerationModel[] {
   return GENERATION_MODELS.filter((model) => model.modes.includes(mode));
 }
 
-/** Credits for one run. Whole credits, always rounded up. */
+/**
+ * The offered clip length closest to a wish: the next longer one, or the
+ * longest. Undefined for image models.
+ */
+export function fitDuration(
+  model: GenerationModel,
+  wanted?: number
+): number | undefined {
+  if (!wanted) return model.defaultDuration;
+  return (
+    model.durations.find((value) => value >= wanted) ?? model.durations.at(-1)
+  );
+}
+
+/** The cheapest model of a mode that can make a clip of this length. */
+export function modelForLength(
+  mode: GenerationMode,
+  seconds: number
+): GenerationModel | undefined {
+  const cost = (model: GenerationModel) =>
+    generationCredits(model, {
+      resolution: model.defaultResolution,
+      duration: fitDuration(model, seconds),
+    });
+  return modelsForMode(mode)
+    .filter((model) => Math.max(0, ...model.durations) >= seconds)
+    .sort((a, b) => cost(a) - cost(b))[0];
+}
+
+/** Credits a user pays for one run. Whole credits, always rounded up. */
 export function generationCredits(
   model: GenerationModel,
   options: { resolution: string; duration?: number }
 ): number {
   const rate = model.credits[options.resolution];
   if (!rate) throw new Error('Unsupported resolution');
-  if (model.billing === 'run') return Math.ceil(rate);
-  if (!options.duration) throw new Error('Unsupported duration');
+  const seconds = model.billing === 'run' ? 1 : options.duration;
+  if (!seconds) throw new Error('Unsupported duration');
   // toFixed first: 24.69 * 100 must not round up on floating point dust.
-  return Math.ceil(Number((rate * options.duration).toFixed(4)));
+  return Math.ceil(Number((rate * seconds * CREDIT_MULTIPLIER).toFixed(4)));
 }
 
 export interface GenerationOptions {
@@ -152,13 +266,18 @@ export interface GenerationOptions {
   duration?: number;
   audio?: boolean;
   imageUrl?: string;
+  /** Sound the clip should follow ('reference-to-video'). */
+  audioUrl?: string;
 }
 
 export interface GenerationRequest {
   model: GenerationModel;
   prompt: string;
   options: GenerationOptions;
+  /** Credits for one result. */
   credits: number;
+  /** Results asked for. Always 1 for video. */
+  count: number;
 }
 
 /**
@@ -188,15 +307,30 @@ export function parseGenerationRequest(
   const isVideo = model.mediaType === 'video';
   if (isVideo && !model.durations.includes(body.duration))
     return { error: 'Unsupported duration' };
+  const count = body.count ?? 1;
+  if (
+    !Number.isInteger(count) ||
+    count < 1 ||
+    count > (isVideo ? 1 : MAX_IMAGE_COUNT)
+  )
+    return { error: 'Unsupported number of results' };
 
   const options: GenerationOptions = {
     mode,
     aspectRatio: body.aspectRatio,
     resolution: String(body.resolution),
     ...(isVideo ? { duration: body.duration as number } : {}),
-    ...(model.audio ? { audio: body.audio !== false } : {}),
+    ...(model.audio
+      ? { audio: mode === 'reference-to-video' || body.audio !== false }
+      : {}),
   };
-  return { model, prompt, options, credits: generationCredits(model, options) };
+  return {
+    model,
+    prompt,
+    options,
+    credits: generationCredits(model, options),
+    count,
+  };
 }
 
 /** The SeeAPI `input` object. Deterministic, so a retry sends the same body. */
@@ -206,10 +340,10 @@ export function buildModelInput(
   options: GenerationOptions
 ): Record<string, unknown> {
   const fromImage = modeNeedsImage(options.mode);
+  const shape = fromImage ? model.adaptiveFromImage : undefined;
   return {
     prompt,
-    aspect_ratio:
-      fromImage && model.adaptiveFromImage ? 'adaptive' : options.aspectRatio,
+    ...(shape === 'omit' ? {} : { aspect_ratio: shape ?? options.aspectRatio }),
     resolution: options.resolution,
     ...(options.duration ? { duration_seconds: options.duration } : {}),
     ...(model.audio
@@ -223,5 +357,14 @@ export function buildModelInput(
               : options.imageUrl,
         }
       : {}),
+    ...(options.mode === 'reference-to-video'
+      ? {
+          reference_audio: [options.audioUrl],
+          ...(options.imageUrl ? { reference_images: [options.imageUrl] } : {}),
+        }
+      : {}),
   };
 }
+
+export const modelEndpoint = (model: GenerationModel, mode: GenerationMode) =>
+  model.endpoints?.[mode] ?? mode;

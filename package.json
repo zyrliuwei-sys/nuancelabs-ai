@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev --port 3000",
+    "dev:preview": "VITE_APP_URL=http://localhost:3177 AUTH_URL=http://localhost:3177 vite dev --port 3177 --strictPort",
     "prebuild": "node scripts/db-setup.mjs",
     "build": "vite build",
     "start": "node .output/server/index.mjs",
@@ -46,8 +47,8 @@
     "@dnd-kit/modifiers": "^9.0.0",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
+    "@fontsource-variable/host-grotesk": "6.0.0",
     "@fontsource-variable/inter": "^5.3.0",
-    "@fontsource-variable/mona-sans": "^6.0.1",
     "@fontsource-variable/nunito": "^5.3.0",
     "@fontsource-variable/source-serif-4": "^5.3.1",
     "@fontsource/libre-baskerville": "^5.3.0",

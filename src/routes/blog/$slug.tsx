@@ -13,9 +13,10 @@ import { toast } from 'sonner';
 
 import { Link, useRouter } from '@/core/i18n/navigation';
 import { envConfigs } from '@/config';
+import { jsonLd, privatePageHead, publicPageHead } from '@/lib/seo';
 import { cn } from '@/lib/utils';
 import { m } from '@/paraglide/messages.js';
-import { getLocale, localizeUrl } from '@/paraglide/runtime.js';
+import { getLocale } from '@/paraglide/runtime.js';
 import { useGuestPostCheckout } from '@/hooks/use-guest-post-checkout';
 import { formatPrice, guestPostSubmitProblem } from '@/hooks/use-guest-posts';
 import { Footer } from '@/blocks/footer';
@@ -50,24 +51,30 @@ export const Route = createFileRoute('/blog/$slug')({
   },
   head: ({ loaderData }) => {
     if (!loaderData) return {};
-    const { locale, post } = loaderData;
-    if (post.preview) {
-      return {
-        meta: [
-          { title: `${post.title} | ${envConfigs.app_name}` },
-          { name: 'robots', content: 'noindex, nofollow' },
-        ],
-      };
-    }
-    const canonical = localizeUrl(`${envConfigs.app_url}/blog/${post.slug}`, {
-      locale: locale as any,
-    }).href;
+    const { post } = loaderData;
+    if (post.preview) return privatePageHead(post.title);
+    const path = `/blog/${encodeURIComponent(post.slug)}`;
+    const description = post.description || m['blog.description']();
     return {
-      meta: [
-        { title: `${post.title} | ${envConfigs.app_name}` },
-        { name: 'description', content: post.description },
+      ...publicPageHead(
+        path,
+        `${post.title} | ${envConfigs.app_name}`,
+        description,
+        { type: 'article' }
+      ),
+      scripts: [
+        jsonLd({
+          '@context': 'https://schema.org',
+          '@type': 'BlogPosting',
+          headline: post.title,
+          description,
+          datePublished: post.createdAt,
+          mainEntityOfPage: new URL(path, envConfigs.app_url).href,
+          ...(post.authorName && {
+            author: { '@type': 'Person', name: post.authorName },
+          }),
+        }),
       ],
-      links: [{ rel: 'canonical', href: canonical }],
     };
   },
   component: BlogPostPage,
@@ -234,9 +241,7 @@ function BlogPostPage() {
                 {m['blog.sponsored']()}
               </span>
             )}
-            <h1 className="display text-foreground text-4xl text-balance md:text-5xl">
-              {post.title}
-            </h1>
+            <h1 className="display type-h2 text-foreground">{post.title}</h1>
             <div className="text-muted-foreground mt-4 flex items-center gap-4 text-sm">
               <span className="inline-flex items-center gap-1.5">
                 <Calendar className="size-4" />
@@ -267,7 +272,7 @@ function BlogPostPage() {
             <img
               src={post.image}
               alt={post.title}
-              className="border-border mb-8 w-full rounded-2xl border object-cover"
+              className="border-border mb-8 w-full object-cover"
             />
           )}
 

@@ -4,6 +4,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { signOut, useSession } from '@/core/auth/client';
 import { useRouter } from '@/core/i18n/navigation';
 import { envConfigs } from '@/config';
+import { privatePageHead } from '@/lib/seo';
 import { m } from '@/paraglide/messages.js';
 import { localizeHref } from '@/paraglide/runtime.js';
 import { Button } from '@/components/ui/button';
@@ -104,13 +105,13 @@ function RedeemInvitePage() {
   return (
     <div className="auth-page flex min-h-svh flex-col items-center justify-center gap-6 p-6 md:p-10">
       <div className="flex w-full max-w-sm flex-col gap-6">
-        <span className="display self-center text-xl">
+        <span className="self-center text-xl font-semibold tracking-tight">
           {envConfigs.app_name}
         </span>
         <Card>
           <CardHeader className="text-center">
             <CardTitle className="text-xl">
-              {m['common.sign.redeem_title']()}
+              <h1>{m['common.sign.redeem_title']()}</h1>
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -160,5 +161,6 @@ function RedeemInvitePage() {
 }
 
 export const Route = createFileRoute('/(auth)/redeem-invite')({
+  head: () => privatePageHead(m['common.sign.redeem_title']()),
   component: RedeemInvitePage,
 });

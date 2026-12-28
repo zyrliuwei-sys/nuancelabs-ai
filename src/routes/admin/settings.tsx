@@ -214,7 +214,11 @@ function AdminSettingsPage() {
             {m['admin.settings.description']()}
           </p>
         </div>
-        <Button onClick={handleSave} disabled={saving} className="gap-2">
+        <Button
+          onClick={handleSave}
+          disabled={saving}
+          className="min-h-10 gap-2"
+        >
           <Save className="size-4" />
           {saving ? m['admin.settings.saving']() : m['admin.settings.save']()}
         </Button>
@@ -229,7 +233,7 @@ function AdminSettingsPage() {
               onClick={() => setActiveTab(tab.name)}
               aria-current={activeTab === tab.name ? 'page' : undefined}
               className={cn(
-                '-mb-px border-b-2 px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors',
+                '-mb-px min-h-10 border-b-2 px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors',
                 'lg:mb-0 lg:rounded-md lg:border-b-0 lg:px-3 lg:text-left',
                 activeTab === tab.name
                   ? 'border-primary text-foreground lg:bg-muted'

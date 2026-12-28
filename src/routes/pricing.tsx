@@ -1,50 +1,48 @@
 import { createFileRoute } from '@tanstack/react-router';
 
 import { tDynamic } from '@/core/i18n/dynamic';
-import { envConfigs } from '@/config';
 import {
   GENERATION_MODELS,
   generationCredits,
 } from '@/config/generation-models';
+import { publicPageHead } from '@/lib/seo';
 import { m } from '@/paraglide/messages.js';
 import { Footer } from '@/blocks/footer';
 import { Header } from '@/blocks/header';
 import { Pricing } from '@/blocks/pricing';
+import { SectionHeading } from '@/components/section-heading';
 
 export const Route = createFileRoute('/pricing')({
-  head: () => {
-    return {
-      meta: [
-        { title: m['pricing_page.title']() },
-        {
-          name: 'description',
-          content: m['pricing_page.description'](),
-        },
-      ],
-      links: [{ rel: 'canonical', href: `${envConfigs.app_url}/pricing` }],
-    };
-  },
+  head: () =>
+    publicPageHead(
+      '/pricing',
+      m['pricing_page.title'](),
+      m['pricing_page.description']()
+    ),
   component: PricingPage,
 });
 
-const RESOLUTIONS = ['480p', '720p', '1080p', '1K', '2K', '4K'];
+const RESOLUTIONS = ['480p', '720p', '1080p', '1K', '2K', '4K', '8K'];
 const NOTES = ['spend', 'fail', 'keep'];
 
 function PricingPage() {
   return (
     <div className="bg-background text-foreground flex min-h-dvh flex-col">
       <Header />
-      <main className="flex-1 [&>#pricing]:pt-12 sm:[&>#pricing]:pt-20">
+      <main className="flex-1 [&>#pricing]:pt-10 sm:[&>#pricing]:pt-14">
         <Pricing as="h1" />
         <ModelCosts />
-        <section className="px-4 py-24 sm:px-6 sm:py-36">
-          <dl className="mx-auto max-w-[1352px] space-y-10">
+        <section className="pad section-gap pb-20 sm:pb-28">
+          <dl className="space-y-0">
             {NOTES.map((id) => (
-              <div key={id} className="grid gap-2 md:grid-cols-2 md:gap-8">
-                <dt className="display text-2xl">
+              <div
+                key={id}
+                className="grid gap-3 border-t py-6 md:grid-cols-2 md:gap-8"
+              >
+                <dt className="display type-h3">
                   {tDynamic(`pricing_page.notes.${id}.title`)}
                 </dt>
-                <dd className="text-muted-foreground max-w-lg text-lg leading-relaxed">
+                <dd className="text-muted-foreground max-w-xl leading-relaxed">
                   {tDynamic(`pricing_page.notes.${id}.description`)}
                 </dd>
               </div>
@@ -70,19 +68,17 @@ function ModelCosts() {
     },
   ];
   return (
-    <section className="px-4 pt-24 sm:px-6 sm:pt-36">
-      <div className="mx-auto max-w-[1352px]">
-        <h2 className="display text-3xl sm:text-5xl">
-          {m['pricing_page.costs_title']()}
-        </h2>
-        <p className="text-muted-foreground mt-5 max-w-2xl text-lg leading-relaxed">
-          {m['pricing_page.costs_description']()}
-        </p>
+    <section className="pad section-gap">
+      <div>
+        <SectionHeading
+          title={m['pricing_page.costs_title']()}
+          text={m['pricing_page.costs_description']()}
+        />
         {groups.map(({ models, resolutions }) => (
           <div key={resolutions[0]} className="mt-12 overflow-x-auto">
             <table className="w-full min-w-[34rem] table-fixed text-left tabular-nums">
               <thead>
-                <tr className="text-muted-foreground text-sm">
+                <tr className="text-muted-foreground">
                   <th scope="col" className="w-2/5 pb-3 font-medium">
                     {m['pricing_page.model']()}
                   </th>
@@ -100,9 +96,9 @@ function ModelCosts() {
               <tbody>
                 {models.map((model) => (
                   <tr key={model.id} className="border-t">
-                    <th scope="row" className="py-4 pr-4 font-semibold">
+                    <th scope="row" className="display type-h3 py-3.5 pr-4">
                       {model.name}
-                      <span className="text-muted-foreground block text-sm font-normal">
+                      <span className="text-muted-foreground block text-base font-normal tracking-normal">
                         {model.durations[0]
                           ? m['pricing_page.per_clip']({
                               seconds: model.durations[0],
@@ -111,7 +107,7 @@ function ModelCosts() {
                       </span>
                     </th>
                     {resolutions.map((resolution) => (
-                      <td key={resolution} className="py-4">
+                      <td key={resolution} className="py-3.5 text-lg">
                         {Object.hasOwn(model.credits, resolution)
                           ? generationCredits(model, {
                               resolution,

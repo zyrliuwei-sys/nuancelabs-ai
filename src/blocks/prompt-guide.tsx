@@ -1,35 +1,36 @@
 import { tDynamic } from '@/core/i18n/dynamic';
+import { clipOf, sceneImage } from '@/config/showcase';
 import { m } from '@/paraglide/messages.js';
+import { MovingPicture } from '@/components/moving-picture';
+import { SectionHeading } from '@/components/section-heading';
 
-// Tones come from the brand scale, light to dark, and swap text color with it.
-const DETAILS = [
-  { id: 'light', className: 'bg-tone-1 text-tone-6' },
-  { id: 'camera', className: 'bg-tone-2 text-tone-6' },
-  { id: 'motion', className: 'bg-tone-5 text-tone-1' },
-  { id: 'texture', className: 'bg-tone-6 text-tone-1' },
-];
+const DETAILS = ['light', 'camera', 'motion', 'texture'];
 
-/** Four panels on the tonal scale, one per detail worth writing down. */
+/** A scene that dissolves into four details worth writing down. */
 export function PromptGuide() {
   return (
-    <section id="prompts" className="px-4 pt-24 sm:px-6 sm:pt-36">
-      <div className="mx-auto max-w-[1352px]">
-        <h2 className="display text-3xl sm:text-5xl">
-          {m['landing.guide.title']()}
-        </h2>
-        <p className="text-muted-foreground mt-5 max-w-2xl text-lg leading-relaxed">
-          {m['landing.guide.description']()}
-        </p>
-        <div className="mt-12 grid overflow-hidden rounded-xl sm:grid-cols-2 lg:grid-cols-4">
-          {DETAILS.map(({ id, className }) => (
-            <div
-              key={id}
-              className={`flex flex-col p-7 lg:min-h-96 ${className}`}
-            >
-              <h3 className="display text-2xl">
+    <section id="prompts" className="section-gap">
+      <div className="relative">
+        <MovingPicture
+          src={sceneImage('ballroom')}
+          clip={clipOf(sceneImage('ballroom'))}
+          alt={m['landing.scenes.ballroom']()}
+          className="h-[clamp(18.75rem,42vw,44rem)] w-full object-cover object-[50%_60%]"
+        />
+        <div aria-hidden className="fade-to-page" />
+      </div>
+      <div className="pad relative -mt-18">
+        <SectionHeading
+          title={m['landing.guide.title']()}
+          text={m['landing.guide.description']()}
+        />
+        <div className="mt-10 grid gap-x-8 gap-y-6.5 sm:mt-12 sm:grid-cols-2 lg:grid-cols-4">
+          {DETAILS.map((id) => (
+            <div key={id} className="border-t pt-4">
+              <h3 className="display type-h3">
                 {tDynamic(`landing.guide.${id}.title`)}
               </h3>
-              <p className="mt-4 leading-relaxed lg:mt-auto">
+              <p className="text-muted-foreground mt-2 leading-relaxed">
                 {tDynamic(`landing.guide.${id}.description`)}
               </p>
             </div>

@@ -1,35 +1,60 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ImagePlus, Loader2, Volume2, X } from 'lucide-react';
+import { AudioLines, ImagePlus, Loader2, Volume2, X } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { useSession } from '@/core/auth/client';
 import { tDynamic } from '@/core/i18n/dynamic';
 import { Link, useRouter } from '@/core/i18n/navigation';
 import {
+  STUDIO_TABS,
+  type StudioPreset,
+  type StudioTab,
+} from '@/config/effects';
+import {
+  fitDuration,
   generationCredits,
   getGenerationModel,
+  MAX_IMAGE_COUNT,
   MAX_PROMPT_LENGTH,
+  modelForLength,
   modelsForMode,
+  modeMediaType,
+  modeNeedsImage,
   type GenerationMode,
+  type GenerationModel,
   type MediaType,
 } from '@/config/generation-models';
-import { SHOWCASE, showcaseImage, type ShowcaseItem } from '@/config/showcase';
-import { apiGet, apiPost, uploadImage } from '@/lib/api-client';
+import { apiGet, apiPost, uploadAudio, uploadImage } from '@/lib/api-client';
+import {
+  MAX_AUDIO_BYTES,
+  MAX_AUDIO_SECONDS,
+  MIN_AUDIO_SECONDS,
+} from '@/lib/audio-file';
+import { currentPathWithQuery } from '@/lib/redirect';
 import { saveStudioDraft, takeStudioDraft } from '@/lib/studio-draft';
 import { track } from '@/lib/track';
 import { cn } from '@/lib/utils';
 import { m } from '@/paraglide/messages.js';
 import { useGenerations, type Generation } from '@/hooks/use-generations';
 import { Creations } from '@/blocks/creations';
+import { EffectPicker, PromptPicker } from '@/blocks/studio-library';
 import { OptionPills } from '@/components/option-pills';
 import { Button, buttonVariants } from '@/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const PAGE_SIZE = 12;
+const PANELS = ['effects', 'inspiration', 'history'] as const;
+type Panel = (typeof PANELS)[number];
 
 type SourceImage = {
   preview: string;
@@ -37,32 +62,96 @@ type SourceImage = {
   sourceTaskId?: string;
 };
 
+const submitClass =
+  'bg-lit text-on-lit focus-visible:ring-ring flex h-14 w-full items-center justify-center rounded-md text-lg font-semibold transition-opacity outline-none hover:opacity-85 focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-60';
+
+const fieldLabel = 'mb-2 block';
+const dropClass =
+  'bg-muted text-muted-foreground hover:bg-accent focus-visible:ring-ring flex w-full items-center gap-3 rounded-md px-4 py-3.5 text-left leading-snug transition-colors outline-none focus-visible:ring-2';
+
 /** The current value when the model supports it, otherwise the fallback. */
 const keep = <T,>(value: T, allowed: T[], fallback: T) =>
   allowed.includes(value) ? value : fallback;
 
-export function Studio({ initialType }: { initialType: MediaType }) {
+/** The current model if it can make a clip this long, else the cheapest one. */
+const pickModel = (mode: GenerationMode, current: string, seconds: number) => {
+  const model = modelsForMode(mode).find((item) => item.id === current);
+  return model && Math.max(...model.durations) >= seconds
+    ? model.id
+    : modelForLength(mode, seconds)?.id;
+};
+
+/** Length of a sound file in seconds, read by the browser. */
+const audioSeconds = (file: File) =>
+  new Promise<number>((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const element = new Audio();
+    const done = (finish: () => void) => () => {
+      URL.revokeObjectURL(url);
+      finish();
+    };
+    element.onloadedmetadata = done(() => resolve(element.duration));
+    element.onerror = done(() => reject(new Error(m['studio.sound_format']())));
+    element.preload = 'metadata';
+    element.src = url;
+  });
+
+function ModelOption({ model }: { model: GenerationModel }) {
+  return (
+    <span className="block min-w-0 text-left">
+      <span className="block font-semibold">{model.name}</span>
+      <span className="text-muted-foreground block leading-snug">
+        {tDynamic(`studio.models.${model.id.replaceAll('-', '_')}`)}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * The generator. On its own page it shows everything; `embedded` on an effect,
+ * tool or model page it starts from that page's preset and shows shorter lists.
+ */
+export function Studio({
+  preset,
+  initialPrompt = '',
+  embedded,
+}: {
+  preset: StudioPreset;
+  initialPrompt?: string;
+  embedded?: boolean;
+}) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { data: session, isPending: sessionPending } = useSession();
   const signedIn = !!session?.user;
   const fileRef = useRef<HTMLInputElement>(null);
+  const soundRef = useRef<HTMLInputElement>(null);
   const promptRef = useRef<HTMLTextAreaElement>(null);
 
-  const [type, setType] = useState<MediaType>(initialType);
-  const [prompt, setPrompt] = useState('');
-  const [modelId, setModelId] = useState('');
-  const [aspectRatio, setAspectRatio] = useState('16:9');
+  const [tab, setTab] = useState<StudioTab>(preset.tab);
+  const [prompt, setPrompt] = useState(initialPrompt);
+  const [modelId, setModelId] = useState(preset.model ?? '');
+  const [aspectRatio, setAspectRatio] = useState(preset.aspectRatio ?? '16:9');
   const [resolution, setResolution] = useState('');
-  const [duration, setDuration] = useState(0);
+  const [duration, setDuration] = useState(preset.duration ?? 0);
   const [audio, setAudio] = useState(true);
+  const [count, setCount] = useState(1);
   const [image, setImage] = useState<SourceImage | null>(null);
+  const [sound, setSound] = useState<{ url: string; name: string } | null>(
+    null
+  );
+  /** The chosen effect only makes sense with a sound file. */
+  const [needsSound, setNeedsSound] = useState(!!preset.audio);
   const [filter, setFilter] = useState<'all' | MediaType>('all');
   const [pages, setPages] = useState(1);
+  const [chosenPanel, setPanel] = useState<Panel | null>(null);
 
   // Whatever was picked before, the request only ever holds values the
   // current model supports.
-  const mode: GenerationMode = `${image ? 'image' : 'text'}-to-${type}`;
+  const type = modeMediaType(tab);
+  const usesImage = modeNeedsImage(tab);
+  const withSound = type === 'video' && (!!sound || needsSound);
+  const mode: GenerationMode = withSound ? 'reference-to-video' : tab;
   const models = modelsForMode(mode);
   const model = models.find((item) => item.id === modelId) ?? models[0];
   const settings = {
@@ -72,23 +161,33 @@ export function Studio({ initialType }: { initialType: MediaType }) {
       Object.keys(model.credits),
       model.defaultResolution
     ),
-    duration: model.durations.length
-      ? keep(duration, model.durations, model.defaultDuration!)
-      : undefined,
+    duration: fitDuration(model, duration),
   };
-  const cost = generationCredits(model, settings);
-  const ratioFromImage = !!image && !!model.adaptiveFromImage;
+  const versions = type === 'image' ? count : 1;
+  const cost = generationCredits(model, settings) * versions;
+  const ratioFromImage = mode === 'image-to-video' && !!model.adaptiveFromImage;
 
-  // The header links here with another type while the page is already open.
-  useEffect(() => setType(initialType), [initialType]);
+  /** Fill the form from an effect, a gallery prompt or a saved draft. */
+  function apply(next: StudioPreset, text: string) {
+    setTab(next.tab);
+    setNeedsSound(!!next.audio);
+    if (!next.audio) setSound(null);
+    setPrompt(text.slice(0, MAX_PROMPT_LENGTH));
+    if (next.aspectRatio) setAspectRatio(next.aspectRatio);
+    setDuration(next.duration ?? 0);
+    const wanted =
+      next.model ??
+      (next.duration ? pickModel(next.tab, modelId, next.duration) : undefined);
+    if (wanted) setModelId(wanted);
+  }
+
+  // The header links here with another mode while the page is already open.
+  useEffect(() => setTab(preset.tab), [preset.tab]);
 
   useEffect(() => {
     const draft = takeStudioDraft();
     if (!draft) return;
-    setType(draft.type);
-    setPrompt(draft.prompt.slice(0, MAX_PROMPT_LENGTH));
-    if (draft.model) setModelId(draft.model);
-    if (draft.aspectRatio) setAspectRatio(draft.aspectRatio);
+    apply(draft, draft.prompt);
     if (draft.source) setImage(draft.source);
   }, []);
 
@@ -112,22 +211,50 @@ export function Studio({ initialType }: { initialType: MediaType }) {
     onError: (error: Error) => toast.error(error.message),
   });
 
+  const soundMutation = useMutation({
+    mutationFn: async (file: File) => {
+      const seconds = await audioSeconds(file);
+      if (seconds < MIN_AUDIO_SECONDS || seconds > MAX_AUDIO_SECONDS)
+        throw new Error(m['studio.sound_length']());
+      return { url: await uploadAudio(file), name: file.name };
+    },
+    onSuccess: setSound,
+    onError: (error: Error) => toast.error(error.message),
+  });
+  const uploading = uploadMutation.isPending || soundMutation.isPending;
+
+  // Images made here can be used without uploading them again.
+  const ownImages = useGenerations({
+    type: 'image',
+    pageSize: 6,
+    enabled: signedIn && usesImage && !image,
+  });
+  const ownReady = (ownImages.data?.items ?? []).filter(
+    (item) => item.status === 'success' && item.urls[0]
+  );
+
   const createMutation = useMutation({
     mutationFn: () =>
-      apiPost<Generation>('/api/generations', {
+      apiPost<{ items: Generation[] }>('/api/generations', {
         mode,
         model: model.id,
         prompt,
         ...settings,
         audio,
-        imageUrl: image?.imageUrl,
-        sourceTaskId: image?.sourceTaskId,
+        count: versions,
+        audioUrl: withSound ? sound?.url : undefined,
+        ...(usesImage && {
+          imageUrl: image?.imageUrl,
+          sourceTaskId: image?.sourceTaskId,
+        }),
       }),
-    onSuccess: (item) => {
+    onSuccess: ({ items }) => {
       setFilter('all');
+      setPanel('history');
       queryClient.invalidateQueries({ queryKey: ['generations'] });
       queryClient.invalidateQueries({ queryKey: ['user-credits'] });
-      if (item.status === 'failed') toast.error(m['studio.not_started']());
+      if (items.every((item) => item.status === 'failed'))
+        toast.error(m['studio.not_started']());
       else toast.success(m['studio.started']());
     },
     onError: (error: Error) => {
@@ -141,13 +268,15 @@ export function Studio({ initialType }: { initialType: MediaType }) {
 
   function goToSignIn() {
     saveStudioDraft({
-      type,
+      tab,
       prompt,
       model: model.id,
       aspectRatio: settings.aspectRatio,
+      duration: settings.duration,
+      audio: needsSound,
     });
     router.push(
-      `/sign-in?callbackUrl=${encodeURIComponent(`/create?type=${type}`)}`
+      `/sign-in?callbackUrl=${encodeURIComponent(currentPathWithQuery('/create'))}`
     );
   }
 
@@ -158,7 +287,29 @@ export function Studio({ initialType }: { initialType: MediaType }) {
       return;
     }
     if (!signedIn) return goToSignIn();
+    if (usesImage && !image) {
+      toast.error(m['studio.image_required']());
+      return;
+    }
+    if (withSound && !sound) {
+      toast.error(m['studio.audio_required']());
+      return;
+    }
     createMutation.mutate();
+  }
+
+  function pickSound(file?: File) {
+    if (soundRef.current) soundRef.current.value = '';
+    if (!file) return;
+    if (!signedIn) {
+      toast.message(m['studio.sign_in_to_upload_sound']());
+      return;
+    }
+    if (file.size > MAX_AUDIO_BYTES) {
+      toast.error(m['studio.sound_size']());
+      return;
+    }
+    soundMutation.mutate(file);
   }
 
   function pickFile(file?: File) {
@@ -184,77 +335,92 @@ export function Studio({ initialType }: { initialType: MediaType }) {
     promptRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
 
-  function applyExample(item: ShowcaseItem) {
-    setType(item.type);
-    setImage(null);
-    setAspectRatio(item.aspectRatio);
-    setPrompt(tDynamic(`showcase.${item.id}.prompt`));
+  function fill(next: StudioPreset, text: string) {
+    apply(next, text);
+    toast.message(m['studio.applied']());
     focusComposer();
   }
 
   function reuse(item: Generation) {
-    setType(item.mediaType);
-    setImage(null);
-    setPrompt(item.prompt);
-    if (getGenerationModel(item.model)) setModelId(item.model);
-    setAspectRatio(item.aspectRatio);
+    apply(
+      {
+        tab: `text-to-${item.mediaType}`,
+        model: getGenerationModel(item.model)?.id,
+        aspectRatio: item.aspectRatio,
+        duration: item.duration ?? undefined,
+      },
+      item.prompt
+    );
     setResolution(item.resolution);
-    if (item.duration) setDuration(item.duration);
     focusComposer();
   }
 
-  function animate(item: Generation) {
-    setType('video');
-    setAspectRatio(item.aspectRatio);
+  function startFrom(
+    item: Generation,
+    next: 'image-to-video' | 'image-to-image'
+  ) {
+    apply({ tab: next, aspectRatio: item.aspectRatio }, '');
     setImage({ preview: item.urls[0], sourceTaskId: item.id });
-    setPrompt('');
-    toast.message(m['studio.animate_hint']());
+    toast.message(
+      next === 'image-to-video'
+        ? m['studio.animate_hint']()
+        : m['studio.edit_hint']()
+    );
     focusComposer();
   }
 
   const items = list.data?.items ?? [];
   const total = list.data?.total ?? 0;
+  const panel: Panel =
+    chosenPanel ?? (signedIn && !embedded && total > 0 ? 'history' : 'effects');
 
   return (
-    <div className="mx-auto grid w-full max-w-[1400px] items-start gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[400px_minmax(0,1fr)]">
+    <div className="grid w-full items-start border-t lg:grid-cols-[25rem_minmax(0,1fr)]">
       <form
-        className="bg-card flex flex-col overflow-hidden rounded-3xl border lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)]"
+        className="flex min-w-0 flex-col overflow-hidden lg:sticky lg:top-18 lg:h-[calc(100dvh-4.5rem)] lg:border-r"
         onSubmit={(event) => {
           event.preventDefault();
           submit();
         }}
       >
-        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-5">
-          <h1 className="sr-only">{m['studio.title']()}</h1>
-          <div className="bg-muted grid grid-cols-2 gap-1 rounded-lg p-1">
-            {(['video', 'image'] as const).map((value) => (
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 sm:p-6">
+          {!embedded && <h1 className="sr-only">{m['studio.title']()}</h1>}
+          <div
+            role="group"
+            aria-label={m['studio.tabs_label']()}
+            className="bg-muted grid grid-cols-2 gap-0.5 rounded-md p-0.75"
+          >
+            {STUDIO_TABS.map((value) => (
               <button
                 key={value}
                 type="button"
-                aria-pressed={type === value}
+                aria-pressed={tab === value}
                 onClick={() => {
-                  setType(value);
-                  setImage(null);
+                  setTab(value);
+                  setNeedsSound(false);
                 }}
                 className={cn(
-                  'h-9 rounded-lg text-sm font-semibold transition-colors',
-                  type === value
-                    ? 'bg-card text-foreground shadow-sm'
+                  'focus-visible:ring-ring h-10.5 rounded-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2',
+                  tab === value
+                    ? 'bg-foreground text-background'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
-                {tDynamic(`studio.type_${value}`)}
+                {tDynamic(`studio.tab.${value}`)}
               </button>
             ))}
           </div>
 
           <div>
-            <label
-              htmlFor="prompt"
-              className="mb-2 block text-sm font-semibold"
-            >
-              {m['studio.prompt']()}
-            </label>
+            <div className="mb-2 flex items-baseline justify-between">
+              <label htmlFor="prompt">{m['studio.prompt']()}</label>
+              <Link
+                href="/prompts"
+                className="text-lit-text font-semibold underline-offset-4 hover:underline"
+              >
+                {m['studio.browse_prompts']()}
+              </Link>
+            </div>
             <Textarea
               id="prompt"
               ref={promptRef}
@@ -262,101 +428,183 @@ export function Studio({ initialType }: { initialType: MediaType }) {
               maxLength={MAX_PROMPT_LENGTH}
               onChange={(event) => setPrompt(event.target.value)}
               placeholder={
-                image && type === 'video'
+                tab === 'image-to-video'
                   ? m['studio.placeholder_motion']()
-                  : tDynamic(`studio.placeholder_${type}`)
+                  : tab === 'image-to-image'
+                    ? m['studio.placeholder_edit']()
+                    : tDynamic(`studio.placeholder_${type}`)
               }
-              className="min-h-32 resize-y rounded-2xl p-4 text-base leading-relaxed md:text-sm"
+              className="bg-muted! min-h-36 resize-y border-0 px-4 py-3.5 text-[1.0625rem] leading-relaxed shadow-none focus-visible:ring-2 md:text-[1.0625rem]"
             />
           </div>
 
-          <div>
-            <p className="mb-2 text-sm font-semibold">
-              {type === 'video'
-                ? m['studio.first_frame']()
-                : m['studio.reference']()}
-            </p>
-            {image ? (
-              <div className="bg-muted relative overflow-hidden rounded-2xl">
-                <img
-                  src={image.preview}
-                  alt=""
-                  className="mx-auto max-h-48 object-contain"
-                />
-                <Button
+          {usesImage && (
+            <div>
+              <p className={fieldLabel}>
+                {type === 'image'
+                  ? m['studio.reference']()
+                  : withSound
+                    ? m['studio.subject']()
+                    : m['studio.first_frame']()}
+              </p>
+              {image ? (
+                <div className="bg-muted relative overflow-hidden rounded-md">
+                  <img
+                    src={image.preview}
+                    alt=""
+                    className="mx-auto max-h-48 object-contain"
+                  />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="icon-sm"
+                    className="absolute top-2 right-2"
+                    aria-label={m['studio.remove_image']()}
+                    onClick={() => setImage(null)}
+                  >
+                    <X />
+                  </Button>
+                </div>
+              ) : (
+                <button
                   type="button"
-                  variant="secondary"
-                  size="icon-sm"
-                  className="absolute top-2 right-2"
-                  aria-label={m['studio.remove_image']()}
-                  onClick={() => setImage(null)}
+                  disabled={uploadMutation.isPending}
+                  onClick={() => fileRef.current?.click()}
+                  onDragOver={(event) => event.preventDefault()}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    pickFile(event.dataTransfer.files[0]);
+                  }}
+                  className={dropClass}
                 >
-                  <X />
-                </Button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                disabled={uploadMutation.isPending}
-                onClick={() => fileRef.current?.click()}
-                onDragOver={(event) => event.preventDefault()}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  pickFile(event.dataTransfer.files[0]);
-                }}
-                className="border-input hover:border-primary hover:bg-accent/40 focus-visible:ring-ring/50 flex w-full items-center gap-3 rounded-2xl border border-dashed p-4 text-left transition-colors outline-none focus-visible:ring-3"
-              >
-                {uploadMutation.isPending ? (
-                  <Loader2 className="text-primary size-5 shrink-0 animate-spin" />
-                ) : (
-                  <ImagePlus className="text-primary size-5 shrink-0" />
-                )}
-                <span className="text-muted-foreground text-sm">
-                  {tDynamic(`studio.image_hint_${type}`)}
-                </span>
-              </button>
-            )}
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              className="hidden"
-              onChange={(event) => pickFile(event.target.files?.[0])}
-            />
-          </div>
+                  {uploadMutation.isPending ? (
+                    <Loader2 className="text-foreground size-5 shrink-0 animate-spin" />
+                  ) : (
+                    <ImagePlus className="text-foreground size-5 shrink-0" />
+                  )}
+                  <span>{tDynamic(`studio.image_hint_${type}`)}</span>
+                </button>
+              )}
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={(event) => pickFile(event.target.files?.[0])}
+              />
+              {!image && ownReady.length > 0 && (
+                <div className="mt-3">
+                  <p className="text-muted-foreground mb-2 text-xs">
+                    {m['studio.pick_own']()}
+                  </p>
+                  <div className="grid grid-cols-6 gap-1.5">
+                    {ownReady.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-label={item.prompt}
+                        onClick={() =>
+                          setImage({
+                            preview: item.urls[0],
+                            sourceTaskId: item.id,
+                          })
+                        }
+                        className="bg-muted focus-visible:ring-ring/50 aspect-square overflow-hidden rounded-md outline-none focus-visible:ring-3"
+                      >
+                        <img
+                          src={item.urls[0]}
+                          alt=""
+                          className="size-full object-cover"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {type === 'video' && (
+            <div>
+              <p className={fieldLabel}>
+                {needsSound
+                  ? m['studio.sound_file_required']()
+                  : m['studio.sound_file']()}
+              </p>
+              {sound ? (
+                <div className="bg-muted flex items-center gap-3 rounded-md py-2 pr-2 pl-4">
+                  <AudioLines className="text-foreground size-5 shrink-0" />
+                  <span className="min-w-0 flex-1 truncate text-sm">
+                    {sound.name}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={m['studio.remove_sound']()}
+                    onClick={() => setSound(null)}
+                  >
+                    <X />
+                  </Button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={soundMutation.isPending}
+                  onClick={() => soundRef.current?.click()}
+                  onDragOver={(event) => event.preventDefault()}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    pickSound(event.dataTransfer.files[0]);
+                  }}
+                  className={dropClass}
+                >
+                  {soundMutation.isPending ? (
+                    <Loader2 className="text-foreground size-5 shrink-0 animate-spin" />
+                  ) : (
+                    <AudioLines className="text-foreground size-5 shrink-0" />
+                  )}
+                  <span>{m['studio.sound_hint']()}</span>
+                </button>
+              )}
+              <input
+                ref={soundRef}
+                type="file"
+                accept="audio/mpeg,audio/wav,.mp3,.wav"
+                className="hidden"
+                onChange={(event) => pickSound(event.target.files?.[0])}
+              />
+            </div>
+          )}
 
           {models.length > 1 && (
-            <fieldset>
-              <legend className="mb-2 text-sm font-semibold">
-                {m['studio.model']()}
-              </legend>
-              <div className="grid gap-1.5">
-                {models.map((item) => (
-                  <label
-                    key={item.id}
-                    className="hover:bg-muted/60 has-checked:border-primary has-checked:bg-primary/8 has-focus-visible:ring-ring/50 flex cursor-pointer items-center justify-between gap-3 rounded-xl border px-4 py-2.5 transition-colors has-focus-visible:ring-3"
-                  >
-                    <input
-                      type="radio"
-                      name="model"
-                      className="sr-only"
-                      checked={item.id === model.id}
-                      onChange={() => setModelId(item.id)}
-                    />
-                    <span>
-                      <span className="block text-sm font-semibold">
-                        {item.name}
-                      </span>
-                      <span className="text-muted-foreground block text-xs">
-                        {tDynamic(
-                          `studio.models.${item.id.replaceAll('-', '_')}`
-                        )}
-                      </span>
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+            <div>
+              <span id="studio-model" className={fieldLabel}>
+                {withSound ? m['studio.sound_models']() : m['studio.model']()}
+              </span>
+              <Select
+                value={model.id}
+                onValueChange={(value) => value && setModelId(value)}
+              >
+                <SelectTrigger
+                  aria-labelledby="studio-model"
+                  className="bg-muted! hover:bg-accent! h-auto! w-full rounded-md border-0 px-4 py-3 text-base whitespace-normal"
+                >
+                  <ModelOption model={model} />
+                </SelectTrigger>
+                <SelectContent alignItemWithTrigger={false}>
+                  {models.map((item) => (
+                    <SelectItem
+                      key={item.id}
+                      value={item.id}
+                      className="py-2.5 pl-4 text-base whitespace-normal"
+                    >
+                      <ModelOption model={item} />
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           )}
 
           {ratioFromImage ? (
@@ -388,6 +636,18 @@ export function Studio({ initialType }: { initialType: MediaType }) {
             />
           )}
 
+          {type === 'image' && (
+            <OptionPills
+              label={m['studio.count']()}
+              value={count}
+              onChange={setCount}
+              options={Array.from({ length: MAX_IMAGE_COUNT }, (_, index) => ({
+                value: index + 1,
+                label: index + 1,
+              }))}
+            />
+          )}
+
           {settings.duration !== undefined && (
             <OptionPills
               label={m['studio.length']()}
@@ -410,8 +670,8 @@ export function Studio({ initialType }: { initialType: MediaType }) {
             }))}
           />
 
-          {model.audio && (
-            <label className="flex cursor-pointer items-center justify-between gap-3 text-sm font-semibold">
+          {model.audio && !withSound && (
+            <label className="flex cursor-pointer items-center justify-between gap-3">
               <span className="flex items-center gap-2">
                 <Volume2 className="size-4" />
                 {m['studio.audio']()}
@@ -420,11 +680,11 @@ export function Studio({ initialType }: { initialType: MediaType }) {
             </label>
           )}
         </div>
-        <div className="shrink-0 space-y-2 border-t p-5">
+        <div className="shrink-0 px-5 pt-3 pb-4 sm:px-6">
           {short ? (
             <Link
               href="/pricing"
-              className={cn(buttonVariants(), 'h-12 w-full rounded-lg')}
+              className={submitClass}
               onClick={() =>
                 track('paywall_hit', { feature: type, credits: cost })
               }
@@ -432,38 +692,76 @@ export function Studio({ initialType }: { initialType: MediaType }) {
               {m['studio.get_credits']()}
             </Link>
           ) : (
-            <Button
+            <button
               type="submit"
-              className="h-12 w-full rounded-lg text-base font-semibold"
-              disabled={
-                createMutation.isPending ||
-                uploadMutation.isPending ||
-                sessionPending
-              }
+              className={submitClass}
+              disabled={createMutation.isPending || uploading || sessionPending}
             >
-              {createMutation.isPending && <Loader2 className="animate-spin" />}
+              {createMutation.isPending && (
+                <Loader2 className="mr-2 size-5 animate-spin" />
+              )}
               {signedIn || sessionPending
-                ? tDynamic(`studio.generate_${type}`)
+                ? versions > 1
+                  ? m['studio.generate_images']({ count: versions })
+                  : tDynamic(`studio.generate_${type}`)
                 : m['studio.sign_in']()}
-            </Button>
+            </button>
           )}
-          <p className="text-muted-foreground flex justify-between text-xs">
-            <span>{m['studio.cost']({ count: cost })}</span>
+          <p className="text-muted-foreground mt-2.5 flex justify-between gap-4">
+            <span>
+              {m['studio.cost']({ count: cost.toLocaleString('en-US') })}
+            </span>
             {balance !== undefined && (
-              <span>{m['studio.balance']({ count: balance })}</span>
+              <span>
+                {m['studio.balance']({
+                  count: balance.toLocaleString('en-US'),
+                })}
+              </span>
             )}
           </p>
         </div>
       </form>
 
-      <section aria-label={m['studio.creations']()} className="min-w-0">
-        {signedIn && (
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl font-bold tracking-tight">
-              {m['studio.creations']()}
-            </h2>
+      <section
+        aria-label={m['studio.panel_label']()}
+        className="min-w-0 px-5 pt-5 pb-12 max-lg:border-t sm:px-6 xl:px-8"
+      >
+        <div className="mb-2.5 flex flex-wrap gap-x-5 gap-y-2 sm:gap-x-7">
+          {PANELS.map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={panel === value}
+              onClick={() => setPanel(value)}
+              className={cn(
+                'focus-visible:ring-ring min-h-10 border-b-2 pb-1 text-[1.3125rem] font-medium transition-colors outline-none focus-visible:ring-2',
+                panel === value
+                  ? 'border-lit'
+                  : 'text-muted-foreground hover:text-foreground border-transparent'
+              )}
+            >
+              {tDynamic(`studio.panel.${value}`)}
+            </button>
+          ))}
+        </div>
+        {panel === 'effects' ? (
+          <EffectPicker limit={embedded ? 9 : undefined} onPick={fill} />
+        ) : panel === 'inspiration' ? (
+          <PromptPicker limit={embedded ? 6 : undefined} onPick={fill} />
+        ) : !signedIn && !sessionPending ? (
+          <div className="bg-card mt-5 rounded-lg px-6 py-20 text-center">
+            <p className="text-muted-foreground">
+              {m['studio.history_signed_out']()}
+            </p>
+            <Button variant="outline" className="mt-4" onClick={goToSignIn}>
+              {m['studio.history_sign_in']()}
+            </Button>
+          </div>
+        ) : (
+          <div className="pt-3">
             <OptionPills
               hideLabel
+              className="mb-5"
               label={m['studio.filter']()}
               value={filter}
               onChange={(value) => {
@@ -475,92 +773,62 @@ export function Studio({ initialType }: { initialType: MediaType }) {
                 label: tDynamic(`studio.filter_${value}`),
               }))}
             />
-          </div>
-        )}
-        {sessionPending || (signedIn && list.isPending) ? (
-          <div className="grid gap-4 sm:grid-cols-2">
-            {[0, 1].map((key) => (
-              <Skeleton key={key} className="aspect-video rounded-2xl" />
-            ))}
-          </div>
-        ) : signedIn && list.isError ? (
-          <div className="rounded-2xl border p-8 text-center text-sm">
-            <p>{list.error.message}</p>
-            <Button
-              variant="outline"
-              className="mt-4"
-              onClick={() => list.refetch()}
-            >
-              {m['studio.retry']()}
-            </Button>
-          </div>
-        ) : (
-          <Creations
-            items={signedIn ? items : []}
-            onAnimate={animate}
-            onReuse={reuse}
-            empty={<Examples onPick={applyExample} />}
-          />
-        )}
-        {signedIn && total > items.length && (
-          <div className="mt-6 flex justify-center">
-            {pages < 4 ? (
-              <Button
-                variant="outline"
-                disabled={list.isFetching}
-                onClick={() => setPages(pages + 1)}
-              >
-                {m['studio.load_more']()}
-              </Button>
+            {list.isPending ? (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {[0, 1].map((key) => (
+                  <Skeleton key={key} className="aspect-video" />
+                ))}
+              </div>
+            ) : list.isError ? (
+              <div className="border p-8 text-center">
+                <p>{list.error.message}</p>
+                <Button
+                  variant="outline"
+                  className="mt-4"
+                  onClick={() => list.refetch()}
+                >
+                  {m['studio.retry']()}
+                </Button>
+              </div>
             ) : (
-              <Link
-                href="/settings/creations"
-                className={buttonVariants({ variant: 'outline' })}
-              >
-                {m['studio.view_all']()}
-              </Link>
+              <Creations
+                items={items}
+                onAnimate={(item) => startFrom(item, 'image-to-video')}
+                onEdit={(item) => startFrom(item, 'image-to-image')}
+                onReuse={reuse}
+                empty={
+                  <div className="bg-card rounded-lg px-6 py-20 text-center">
+                    <p className="font-semibold">{m['studio.empty_title']()}</p>
+                    <p className="text-muted-foreground mt-1 text-sm">
+                      {m['studio.empty_description']()}
+                    </p>
+                  </div>
+                }
+              />
+            )}
+            {total > items.length && (
+              <div className="mt-6 flex justify-center">
+                {pages < 4 ? (
+                  <Button
+                    variant="outline"
+                    disabled={list.isFetching}
+                    onClick={() => setPages(pages + 1)}
+                  >
+                    {m['studio.load_more']()}
+                  </Button>
+                ) : (
+                  <Link
+                    href="/settings/creations"
+                    className={buttonVariants({ variant: 'outline' })}
+                  >
+                    {m['studio.view_all']()}
+                  </Link>
+                )}
+              </div>
             )}
           </div>
         )}
       </section>
-    </div>
-  );
-}
-
-function Examples({ onPick }: { onPick: (item: ShowcaseItem) => void }) {
-  return (
-    <div>
-      <h2 className="text-xl font-bold tracking-tight">
-        {m['studio.examples_title']()}
-      </h2>
-      <p className="text-muted-foreground mt-1 mb-5 text-sm">
-        {m['studio.examples_description']()}
-      </p>
-      <div className="grid gap-x-4 gap-y-6 sm:grid-cols-2 xl:grid-cols-3">
-        {SHOWCASE.slice(0, 6).map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => onPick(item)}
-            className="group focus-visible:ring-ring/50 self-start rounded-2xl text-left outline-none focus-visible:ring-3"
-          >
-            <span className="bg-muted block aspect-video overflow-hidden rounded-2xl">
-              <img
-                src={showcaseImage(item.id)}
-                alt=""
-                loading="lazy"
-                className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none"
-              />
-            </span>
-            <span className="mt-3 block text-sm font-semibold">
-              {tDynamic(`showcase.${item.id}.title`)}
-            </span>
-            <span className="text-muted-foreground mt-1 line-clamp-3 text-sm">
-              {tDynamic(`showcase.${item.id}.prompt`)}
-            </span>
-          </button>
-        ))}
-      </div>
     </div>
   );
 }

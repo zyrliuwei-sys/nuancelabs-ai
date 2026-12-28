@@ -4,6 +4,7 @@ import type { AiTask } from '@/config/db/schema';
 import {
   buildModelInput,
   getGenerationModel,
+  modelEndpoint,
   modeNeedsImage,
   parseGenerationRequest,
   type GenerationModel,
@@ -17,10 +18,11 @@ import {
   updateTask,
 } from '@/modules/ai-tasks/service';
 import { getAllConfigs } from '@/modules/config/service';
+import { getBalance } from '@/modules/credits/service';
 import { getStorage } from '@/modules/storage/service';
 
 /** Runs in progress per user. Bounds spend and upstream load. */
-export const MAX_OPEN_TASKS = 4;
+export const MAX_OPEN_TASKS = 8;
 /**
  * A run the provider never acknowledged is given up (and refunded) after this.
  * SeeAPI keeps idempotency keys for at least 24 hours, so every retry inside
@@ -110,62 +112,103 @@ async function resolveSourceImage(
     return url;
   }
 
-  const imageUrl = typeof body?.imageUrl === 'string' ? body.imageUrl : '';
-  if (!imageUrl) throw new GenerationError('Add an image first');
-  const storage = await getStorage();
-  if (!storage)
-    throw new GenerationError('Image uploads are not available right now');
-  // Every upload is `<public base>/<md5>.<ext>`.
-  const base = (storage.getPublicUrl({ key: '' }) || '').replace(/\/+$/, '');
-  const file = imageUrl.startsWith(`${base}/`)
-    ? imageUrl.slice(base.length + 1)
-    : '';
-  const extension = /^[a-f0-9]{32}\.([a-z]+)$/.exec(file)?.[1];
-  if (!base.startsWith('https://') || !extension)
-    throw new GenerationError('Upload the image again');
+  if (typeof body?.imageUrl !== 'string' || !body.imageUrl)
+    throw new GenerationError('Add an image first');
+  const extension = await uploadExtension(body.imageUrl);
+  if (!extension) throw new GenerationError('Upload the image again');
   if (!model.imageFormats.includes(extension))
     throw new GenerationError(
       `${model.name} accepts ${model.imageFormats.join(', ').toUpperCase()} images`
     );
-  return imageUrl;
+  return body.imageUrl;
 }
 
-/** Validate, charge and submit one generation. */
-export async function startGeneration(
+/** The sound must be a file this site stored, for the same reason. */
+async function resolveSourceAudio(body: any): Promise<string> {
+  if (typeof body?.audioUrl !== 'string' || !body.audioUrl)
+    throw new GenerationError('Add a sound file first');
+  const extension = await uploadExtension(body.audioUrl);
+  if (extension !== 'mp3' && extension !== 'wav')
+    throw new GenerationError('Upload the sound file again');
+  return body.audioUrl;
+}
+
+/** The extension of a file in this site's storage, or '' for any other URL. */
+async function uploadExtension(url: string): Promise<string> {
+  const storage = await getStorage();
+  if (!storage)
+    throw new GenerationError('Uploads are not available right now');
+  // Every upload is `<public base>/<md5>.<ext>`.
+  const base = (storage.getPublicUrl({ key: '' }) || '').replace(/\/+$/, '');
+  if (!base.startsWith('https://') || !url.startsWith(`${base}/`)) return '';
+  const file = url.slice(base.length + 1);
+  return /^[a-f0-9]{32}\.([a-z0-9]+)$/.exec(file)?.[1] ?? '';
+}
+
+/**
+ * Validate, charge and submit a request. Every result is its own task with its
+ * own charge, so one that fails refunds only itself.
+ */
+export async function startGenerations(
   userId: string,
-  body: unknown
-): Promise<GenerationView> {
+  body: any
+): Promise<GenerationView[]> {
   const parsed = parseGenerationRequest(body);
   if ('error' in parsed) throw new GenerationError(parsed.error);
-  const { model, prompt, options, credits } = parsed;
+  const { model, prompt, options, credits, count } = parsed;
 
   // Before charging: nothing can run without a provider key.
   if (!(await getProvider()))
     throw new GenerationError('Generation is not available yet');
-  if (modeNeedsImage(options.mode))
+  const byReference = options.mode === 'reference-to-video';
+  if (byReference) options.audioUrl = await resolveSourceAudio(body);
+  if (
+    modeNeedsImage(options.mode) ||
+    (byReference && (body.imageUrl || body.sourceTaskId))
+  )
     options.imageUrl = await resolveSourceImage(userId, body, model);
-  if ((await countTasks({ userId, open: true })) >= MAX_OPEN_TASKS)
+  if ((await countTasks({ userId, open: true })) + count > MAX_OPEN_TASKS)
     throw new GenerationError(
       `You can run ${MAX_OPEN_TASKS} generations at a time. Wait for one to finish.`
     );
+  // All or nothing for the usual case. Each charge below is still guarded, so
+  // a concurrent request can only make this start fewer, never overdraw.
+  if (count > 1 && (await getBalance(userId)) < credits * count)
+    throw new GenerationError('Insufficient credits');
 
-  let task: AiTask;
-  try {
-    task = await createTask({
-      userId,
-      mediaType: model.mediaType,
-      provider: 'seeapi',
-      model: model.id,
-      prompt,
-      costCredits: credits,
-      options,
-    });
-  } catch (error: any) {
-    if (error?.message === 'Insufficient credits')
-      throw new GenerationError('Insufficient credits');
-    throw error;
+  const tasks: AiTask[] = [];
+  for (let i = 0; i < count; i++) {
+    try {
+      tasks.push(
+        await createTask({
+          userId,
+          mediaType: model.mediaType,
+          provider: 'seeapi',
+          model: model.id,
+          prompt,
+          costCredits: credits,
+          options,
+        })
+      );
+    } catch (error: any) {
+      // Whatever was already charged must still be submitted and returned.
+      if (tasks.length) break;
+      if (error?.message === 'Insufficient credits')
+        throw new GenerationError('Insufficient credits');
+      throw error;
+    }
   }
-  return toView(await advance(task));
+  return Promise.all(
+    tasks.map(async (task) => {
+      try {
+        return toView(await advance(task));
+      } catch (error) {
+        // The task is saved; the next poll moves it forward.
+        console.error('generation submit failed:', task.id, error);
+        return toView(task);
+      }
+    })
+  );
 }
 
 /** Move an unfinished task forward: submit it, or fetch its latest state. */
@@ -210,7 +253,7 @@ async function advance(task: AiTask): Promise<AiTask> {
             model: model.id,
             prompt: task.prompt,
             options: {
-              endpoint: options.mode,
+              endpoint: modelEndpoint(model, options.mode),
               input: buildModelInput(model, task.prompt, options),
               idempotencyKey: task.id,
             },

@@ -1,5 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 
+import { EFFECTS, TAB_PATHS } from '@/config/effects';
+import { GENERATION_MODELS } from '@/config/generation-models';
 import { serverSiteOrigin } from '@/lib/site-origin';
 import { baseLocale, locales, localizeUrl } from '@/paraglide/runtime.js';
 import { getLocalPosts, mergePosts } from '@/content/posts';
@@ -7,11 +9,19 @@ import { getLocalPosts, mergePosts } from '@/content/posts';
 const STATIC_PATHS = [
   '',
   '/create',
+  ...Object.values(TAB_PATHS),
+  '/effects',
+  ...EFFECTS.map((effect) => `/effects/${effect.id}`),
+  ...GENERATION_MODELS.map((model) => `/models/${model.id}`),
+  '/prompts',
+  '/how-to-use',
+  '/about',
   '/pricing',
   '/brand',
   '/blog',
   '/privacy-policy',
   '/terms-of-service',
+  '/refund-policy',
 ];
 
 type Entry = {
@@ -38,6 +48,7 @@ function entryXml(e: Entry, origin: string): string {
     '  <url>',
     `    <loc>${urlFor(e.path, baseLocale, origin)}</loc>`,
     alternates,
+    `    <xhtml:link rel="alternate" hreflang="x-default" href="${urlFor(e.path, baseLocale, origin)}"/>`,
     e.lastModified ? `    <lastmod>${e.lastModified}</lastmod>` : null,
     `    <changefreq>${e.changeFrequency}</changefreq>`,
     `    <priority>${e.priority}</priority>`,
@@ -59,6 +70,18 @@ export const Route = createFileRoute('/sitemap.xml')({
 
         // Blog posts: db posts merged with local MDX posts.
         try {
+          const { getAllConfigs } = await import('@/modules/config/service');
+          if (
+            await getAllConfigs()
+              .then((c) => c.guest_post_enabled === 'true')
+              .catch(() => false)
+          ) {
+            entries.push({
+              path: '/guest-post',
+              changeFrequency: 'monthly',
+              priority: 0.5,
+            });
+          }
           const { listPublishedArticles } =
             await import('@/modules/posts/service');
           const rows = await listPublishedArticles().catch(() => []);
@@ -72,7 +95,7 @@ export const Route = createFileRoute('/sitemap.xml')({
           const posts = mergePosts(dbPosts, getLocalPosts(baseLocale));
           for (const post of posts) {
             entries.push({
-              path: `/blog/${post.slug}`,
+              path: `/blog/${encodeURIComponent(post.slug)}`,
               lastModified: post.createdAt,
               changeFrequency: 'monthly',
               priority: 0.6,
@@ -82,7 +105,7 @@ export const Route = createFileRoute('/sitemap.xml')({
           // Database unreachable — static paths + local posts still listed.
           for (const post of getLocalPosts(baseLocale)) {
             entries.push({
-              path: `/blog/${post.slug}`,
+              path: `/blog/${encodeURIComponent(post.slug)}`,
               lastModified: post.createdAt,
               changeFrequency: 'monthly',
               priority: 0.6,

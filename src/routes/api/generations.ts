@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { requireCreator } from '@/server/generations/access';
 import {
   GenerationError,
-  startGeneration,
+  startGenerations,
   toView,
 } from '@/server/generations/service';
 
@@ -51,7 +51,7 @@ async function POST({ request }: { request: Request }) {
     if (userLimited) return userLimited;
 
     const body = await request.json().catch(() => null);
-    return respData(await startGeneration(access.userId, body));
+    return respData({ items: await startGenerations(access.userId, body) });
   } catch (error) {
     if (error instanceof GenerationError) return respErr(error.message);
     console.error('start generation failed:', error);

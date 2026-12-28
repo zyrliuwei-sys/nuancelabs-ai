@@ -1,36 +1,36 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { envConfigs } from '@/config';
-import type { MediaType } from '@/config/generation-models';
+import { isStudioTab, type StudioTab } from '@/config/effects';
+import { publicPageHead } from '@/lib/seo';
 import { m } from '@/paraglide/messages.js';
 import { Header } from '@/blocks/header';
 import { Studio } from '@/blocks/studio';
-import { SupportWidget } from '@/blocks/support-widget';
 
 export const Route = createFileRoute('/create')({
-  validateSearch: (search: Record<string, unknown>): { type?: MediaType } =>
-    search.type === 'image' || search.type === 'video'
-      ? { type: search.type }
-      : {},
-  head: () => ({
-    meta: [
-      { title: m['studio.meta_title']() },
-      { name: 'description', content: m['studio.meta_description']() },
-    ],
-    links: [{ rel: 'canonical', href: `${envConfigs.app_url}/create` }],
-  }),
+  validateSearch: (search: Record<string, unknown>): { mode?: StudioTab } =>
+    isStudioTab(search.mode)
+      ? { mode: search.mode }
+      : // Links from before the studio had four tabs.
+        search.type === 'image'
+        ? { mode: 'text-to-image' }
+        : {},
+  head: () =>
+    publicPageHead(
+      '/create',
+      m['studio.meta_title'](),
+      m['studio.meta_description']()
+    ),
   component: CreatePage,
 });
 
 function CreatePage() {
-  const { type } = Route.useSearch();
+  const { mode } = Route.useSearch();
   return (
     <div className="bg-background text-foreground flex min-h-dvh flex-col">
-      <Header />
+      <Header support />
       <main className="flex-1">
-        <Studio initialType={type ?? 'video'} />
+        <Studio preset={{ tab: mode ?? 'text-to-video' }} />
       </main>
-      <SupportWidget />
     </div>
   );
 }

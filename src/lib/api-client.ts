@@ -114,3 +114,16 @@ export async function uploadImage(file: File): Promise<string> {
     throw new ApiError(json?.code ?? -1, json?.message || 'Upload failed');
   return url;
 }
+
+export async function uploadAudio(file: File): Promise<string> {
+  const body = new FormData();
+  body.append('file', file);
+  const res = await fetch('/api/storage/upload-audio', {
+    method: 'POST',
+    body,
+  });
+  const json = await res.json().catch(() => null);
+  if (json?.code !== 0 || !json.data?.url)
+    throw new ApiError(json?.code ?? -1, json?.message || 'Upload failed');
+  return json.data.url;
+}

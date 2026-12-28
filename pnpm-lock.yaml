@@ -23,12 +23,12 @@ importers:
       '@dnd-kit/utilities':
         specifier: ^3.2.2
         version: 3.2.2(react@19.3.1)
+      '@fontsource-variable/host-grotesk':
+        specifier: 6.0.0
+        version: 6.0.0
       '@fontsource-variable/inter':
         specifier: ^5.3.0
         version: 5.3.0
-      '@fontsource-variable/mona-sans':
-        specifier: ^6.0.1
-        version: 6.0.1
       '@fontsource-variable/nunito':
         specifier: ^5.3.0
         version: 5.3.0
@@ -1109,11 +1109,11 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
+  '@fontsource-variable/host-grotesk@6.0.0':
+    resolution: {integrity: sha512-BIO11AJH0lXGrXncMfbYgnuOhUuu64aiYlIEyf7gTbxu7IUvg8guq1WSX+CtT53ytFTkL+JTeEEHWlKC5UdvgQ==}
+
   '@fontsource-variable/inter@5.3.0':
     resolution: {integrity: sha512-OupL48va4JNofb97w6NYeF9S7W/kHNKM0Er8Dem5nqi4jeOLrVJDoE8tZEpnMJmtkvNbB1EIPPwHcdkF6b1oUA==}
-
-  '@fontsource-variable/mona-sans@6.0.1':
-    resolution: {integrity: sha512-hYYj+Dg5VX/gN7OEiTF6c8zpXCpZwbE3GyNQmvFQLCklv4TkeqW7G29jyZ1vS9cE8f39Ff1Wt5U4RhCCerQkug==}
 
   '@fontsource-variable/nunito@5.3.0':
     resolution: {integrity: sha512-tw0ch7evIDSwoeUy+0XzocYHfbRWLeCRPJy22KgbrLjDLAbNw/fErBiil10Ssrs3Sjr55zaZrr36a975j8cBkQ==}
@@ -6102,9 +6102,9 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@fontsource-variable/inter@5.3.0': {}
+  '@fontsource-variable/host-grotesk@6.0.0': {}
 
-  '@fontsource-variable/mona-sans@6.0.1': {}
+  '@fontsource-variable/inter@5.3.0': {}
 
   '@fontsource-variable/nunito@5.3.0': {}
 

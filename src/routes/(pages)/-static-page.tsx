@@ -2,8 +2,9 @@ import type { ComponentType } from 'react';
 import { notFound, useLoaderData } from '@tanstack/react-router';
 
 import { envConfigs } from '@/config';
+import { publicPageHead } from '@/lib/seo';
 import { m } from '@/paraglide/messages.js';
-import { baseLocale, getLocale, localizeUrl } from '@/paraglide/runtime.js';
+import { baseLocale, getLocale } from '@/paraglide/runtime.js';
 
 type PageMeta = {
   title: string;
@@ -46,17 +47,11 @@ export function staticPageRouteOptions(slug: string) {
     },
     head: ({ loaderData }: { loaderData?: LoaderData }) => {
       if (!loaderData) return {};
-      const { meta, locale } = loaderData;
-      const canonical = localizeUrl(`${envConfigs.app_url}/${slug}`, {
-        locale: locale as ReturnType<typeof getLocale>,
-      }).href;
-      return {
-        meta: [
-          { title: `${meta.title} | ${envConfigs.app_name}` },
-          { name: 'description', content: meta.description },
-        ],
-        links: [{ rel: 'canonical', href: canonical }],
-      };
+      const { meta } = loaderData;
+      const title = meta.title.includes(envConfigs.app_name)
+        ? meta.title
+        : `${meta.title} | ${envConfigs.app_name}`;
+      return publicPageHead(`/${slug}`, title, meta.description);
     },
     component: StaticPage,
   };
@@ -73,9 +68,7 @@ function StaticPage() {
   return (
     <article>
       <header className="mb-10">
-        <h1 className="display text-foreground text-4xl md:text-6xl">
-          {meta.title}
-        </h1>
+        <h1 className="display type-h2 text-foreground">{meta.title}</h1>
         <p className="text-muted-foreground mt-5 text-lg">{meta.description}</p>
         <p className="text-muted-foreground mt-2 text-xs">
           {m['common.pages.last_updated']()}: {meta.updated_at}

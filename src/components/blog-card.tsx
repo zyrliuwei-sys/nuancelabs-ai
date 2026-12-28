@@ -25,10 +25,7 @@ export function BlogCard({
   badge,
 }: BlogCardProps) {
   return (
-    <Link
-      href={href}
-      className="group border-border bg-card hover:border-foreground/20 relative flex flex-col overflow-hidden rounded-2xl border transition-all hover:shadow-sm"
-    >
+    <Link href={href} className="group relative flex flex-col">
       {image && (
         <img
           src={image}
@@ -39,21 +36,21 @@ export function BlogCard({
           className="aspect-video w-full object-cover object-center"
         />
       )}
-      <div className="flex flex-1 flex-col gap-3 p-6">
+      <div className="flex flex-1 flex-col gap-2.5 pt-4">
         {badge && (
           <span className="text-muted-foreground border-border w-fit rounded-lg border px-2 py-0.5 text-[11px] font-medium tracking-wide uppercase">
             {badge}
           </span>
         )}
-        <h3 className="leading-snug font-medium group-hover:underline group-hover:underline-offset-4">
+        <h3 className="display type-h3 underline-offset-4 group-hover:underline">
           {title}
         </h3>
         {description && (
-          <p className="text-muted-foreground line-clamp-3 text-sm leading-relaxed">
+          <p className="text-muted-foreground line-clamp-3 leading-relaxed">
             {description}
           </p>
         )}
-        <div className="text-muted-foreground mt-auto flex items-center gap-2 pt-2 text-xs">
+        <div className="text-muted-foreground mt-auto flex items-center gap-2 pt-2 text-sm">
           {date && (
             <span className="inline-flex items-center gap-1.5">
               <Calendar className="size-3.5" />

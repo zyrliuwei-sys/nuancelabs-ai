@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 
 import { envConfigs } from '@/config';
+import { privatePageHead } from '@/lib/seo';
 import { m } from '@/paraglide/messages.js';
 import { useGuestPostInfo } from '@/hooks/use-guest-posts';
 import { useUserFeatures } from '@/hooks/use-user-features';
@@ -22,6 +23,7 @@ import { AppLayout } from '@/components/app-layout';
 import type { NavItem } from '@/components/app-sidebar';
 
 export const Route = createFileRoute('/settings')({
+  head: () => privatePageHead(m['common.systems.settings']()),
   component: SettingsLayout,
 });
 
@@ -111,9 +113,9 @@ function SettingsLayout() {
       brand={envConfigs.app_name}
       logo={envConfigs.app_logo}
       brandHref="/settings"
+      headerExtra={<SupportWidget />}
     >
       <Outlet />
-      <SupportWidget />
     </AppLayout>
   );
 }

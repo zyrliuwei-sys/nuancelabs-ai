@@ -1,84 +1,78 @@
-import { ArrowRight } from 'lucide-react';
-
 import { tDynamic } from '@/core/i18n/dynamic';
 import { Link } from '@/core/i18n/navigation';
-import { showcaseImage } from '@/config/showcase';
-import { cn } from '@/lib/utils';
+import { clipOf, sceneImage } from '@/config/showcase';
 import { m } from '@/paraglide/messages.js';
+import { MovingPicture } from '@/components/moving-picture';
+import { SectionHeading } from '@/components/section-heading';
 
-function Tool({
-  id,
-  href,
-  image,
-  className,
-  imageClassName,
-}: {
-  id: string;
-  href: string;
-  image: string;
-  className?: string;
-  imageClassName: string;
-}) {
-  return (
-    <article className={className}>
-      <div className="bg-muted overflow-hidden rounded-xl">
-        <img
-          src={showcaseImage(image)}
-          alt={tDynamic(`landing.features.${id}.alt`)}
-          loading="lazy"
-          className={cn('reveal w-full object-cover', imageClassName)}
-        />
-      </div>
-      <h3 className="display mt-6 text-2xl sm:text-3xl">
-        {tDynamic(`landing.features.${id}.title`)}
-      </h3>
-      <p className="text-muted-foreground mt-3 max-w-xl leading-relaxed">
-        {tDynamic(`landing.features.${id}.description`)}
-      </p>
-      <p className="text-muted-foreground mt-3 max-w-xl leading-relaxed">
-        {tDynamic(`landing.features.${id}.detail`)}
-      </p>
-      <Link
-        href={href}
-        className="group mt-5 inline-flex items-center gap-2 font-medium underline decoration-from-font underline-offset-4"
-      >
-        {tDynamic(`landing.features.${id}.action`)}
-        <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
-      </Link>
-    </article>
-  );
-}
+const text = (id: string, field: string) =>
+  tDynamic(`landing.features.${id}.${field}`);
 
+const linkClass =
+  'text-lit-text inline-block font-semibold underline-offset-4 hover:underline';
+
+const TOOLS = [
+  {
+    id: 'frame',
+    href: '/image-to-video',
+    image: 'street',
+    position: 'object-center',
+  },
+  {
+    id: 'still',
+    href: '/text-to-image',
+    image: 'bowl',
+    position: 'object-[55%_45%]',
+  },
+];
+
+/** Text to video on a wide frame, the other two tools beneath it. */
 export function Features() {
   return (
-    <section id="features" className="px-4 pt-24 sm:px-6 sm:pt-36">
-      <div className="mx-auto max-w-[1352px]">
-        <h2 className="display max-w-4xl text-3xl text-balance sm:text-5xl">
-          {m['landing.features.title']()}
-        </h2>
-        <div className="mt-12 grid gap-x-8 gap-y-16 md:grid-cols-12">
-          <Tool
-            id="text"
-            href="/create?type=video"
-            image="lanterns"
-            className="md:col-span-7"
-            imageClassName="aspect-[16/10]"
-          />
-          <Tool
-            id="frame"
-            href="/create?type=video"
-            image="boat"
-            className="md:col-span-5 md:pt-40"
-            imageClassName="aspect-[4/3]"
-          />
-          <Tool
-            id="still"
-            href="/create?type=image"
-            image="vase"
-            className="md:col-span-8 md:col-start-3"
-            imageClassName="aspect-[2/1]"
-          />
+    <section id="features" className="pad section-gap">
+      <SectionHeading
+        className="max-w-[18em]"
+        title={m['landing.features.title']()}
+      />
+      <article className="mt-10 sm:mt-12">
+        <MovingPicture
+          src={sceneImage('rider')}
+          clip={clipOf(sceneImage('rider'))}
+          alt={m['landing.scenes.rider']()}
+          className="h-[clamp(15rem,37vw,33.75rem)] w-full object-cover object-[50%_60%]"
+        />
+        <div className="mt-6 grid gap-x-10 gap-y-3 leading-relaxed lg:grid-cols-3">
+          <div>
+            <h3 className="display text-[1.7rem]">{text('text', 'title')}</h3>
+            <Link href="/text-to-video" className={`${linkClass} mt-3`}>
+              {text('text', 'action')}
+            </Link>
+          </div>
+          <p>{text('text', 'description')}</p>
+          <p className="text-muted-foreground">{text('text', 'detail')}</p>
         </div>
+      </article>
+      <div className="mt-12 grid gap-x-6 gap-y-12 sm:mt-16 lg:grid-cols-[7fr_5fr]">
+        {TOOLS.map((tool) => (
+          <article key={tool.id} className="leading-relaxed">
+            <MovingPicture
+              src={sceneImage(tool.image)}
+              clip={clipOf(sceneImage(tool.image))}
+              alt={tDynamic(`landing.scenes.${tool.image}`)}
+              className={`h-[clamp(15rem,28vw,25rem)] w-full object-cover ${tool.position}`}
+            />
+            <h3 className="display mt-5.5 text-[1.7rem]">
+              {text(tool.id, 'title')}
+            </h3>
+            <p className="mt-2.5 max-w-xl">{text(tool.id, 'description')}</p>
+            <p className="text-muted-foreground mt-2 max-w-xl">
+              {text(tool.id, 'detail')}
+            </p>
+            <Link href={tool.href} className={`${linkClass} mt-3.5`}>
+              {text(tool.id, 'action')}
+            </Link>
+          </article>
+        ))}
       </div>
     </section>
   );

@@ -14,11 +14,13 @@ import {
 
 import { matchPermission } from '@/core/auth/rbac';
 import { envConfigs } from '@/config';
+import { privatePageHead } from '@/lib/seo';
 import { m } from '@/paraglide/messages.js';
 import { useUserPermissions } from '@/hooks/use-user-permissions';
 import { AppLayout } from '@/components/app-layout';
 
 export const Route = createFileRoute('/admin')({
+  head: () => privatePageHead(m['common.systems.admin']()),
   component: AdminLayout,
 });
 

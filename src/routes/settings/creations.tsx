@@ -22,23 +22,27 @@ function CreationsPage() {
   const list = useGenerations({ type, page, pageSize: PAGE_SIZE });
   const pages = Math.max(1, Math.ceil((list.data?.total ?? 0) / PAGE_SIZE));
 
-  function openStudio(item: Generation, animate: boolean) {
+  function openStudio(item: Generation, use: 'video' | 'image' | 'prompt') {
+    const tab =
+      use === 'prompt'
+        ? (`text-to-${item.mediaType}` as const)
+        : (`image-to-${use}` as const);
     saveStudioDraft(
-      animate
+      use !== 'prompt'
         ? {
-            type: 'video',
+            tab,
             prompt: '',
             aspectRatio: item.aspectRatio,
             source: { preview: item.urls[0], sourceTaskId: item.id },
           }
         : {
-            type: item.mediaType,
+            tab,
             prompt: item.prompt,
             model: item.model,
             aspectRatio: item.aspectRatio,
           }
     );
-    router.push(`/create?type=${animate ? 'video' : item.mediaType}`);
+    router.push(`/create?mode=${tab}`);
   }
 
   return (
@@ -76,8 +80,9 @@ function CreationsPage() {
       ) : (
         <Creations
           items={list.data.items}
-          onAnimate={(item) => openStudio(item, true)}
-          onReuse={(item) => openStudio(item, false)}
+          onAnimate={(item) => openStudio(item, 'video')}
+          onEdit={(item) => openStudio(item, 'image')}
+          onReuse={(item) => openStudio(item, 'prompt')}
           empty={
             <div className="rounded-2xl border border-dashed px-6 py-16 text-center">
               <p className="font-semibold">{m['studio.empty_title']()}</p>

@@ -1,19 +1,42 @@
+import { clipOf, sceneImage } from '@/config/showcase';
 import { m } from '@/paraglide/messages.js';
+import { MovingPicture } from '@/components/moving-picture';
+import { SectionHeading } from '@/components/section-heading';
 
+const picture = 'h-[clamp(15rem,31vw,27.5rem)] w-full object-cover';
+const caption = 'text-muted-foreground mt-4.5 max-w-lg leading-relaxed';
+
+/** What the product is, then one place at two hours, cut side by side. */
 export function About() {
   return (
-    <section id="about" className="px-4 pt-24 sm:px-6 sm:pt-36">
-      <div className="mx-auto max-w-[1352px]">
-        <h2 className="display text-3xl sm:text-5xl">
-          {m['landing.about.title']()}
-        </h2>
-        <p className="mt-8 max-w-5xl text-xl leading-relaxed text-pretty sm:text-3xl sm:leading-snug">
-          {m['landing.about.lead']()}
-        </p>
-        <div className="text-muted-foreground mt-10 grid max-w-5xl gap-6 leading-relaxed md:grid-cols-2 md:gap-12">
-          <p>{m['landing.about.name']()}</p>
-          <p>{m['landing.about.focus']()}</p>
-        </div>
+    <section id="about" className="pad section-gap">
+      <SectionHeading
+        title={m['landing.about.title']()}
+        text={m['landing.about.lead']()}
+      />
+      <div className="mt-10 grid gap-x-0.75 gap-y-8 sm:mt-12 md:grid-cols-2">
+        <figure>
+          <MovingPicture
+            src={sceneImage('wanderer')}
+            clip={clipOf(sceneImage('wanderer'))}
+            alt={m['landing.scenes.wanderer']()}
+            className={picture}
+          />
+          <figcaption className={caption}>
+            {m['landing.about.name']()}
+          </figcaption>
+        </figure>
+        <figure>
+          <MovingPicture
+            src={sceneImage('astronaut')}
+            clip={clipOf(sceneImage('astronaut'))}
+            alt={m['landing.scenes.astronaut']()}
+            className={`${picture} object-[40%_50%]`}
+          />
+          <figcaption className={caption}>
+            {m['landing.about.focus']()}
+          </figcaption>
+        </figure>
       </div>
     </section>
   );

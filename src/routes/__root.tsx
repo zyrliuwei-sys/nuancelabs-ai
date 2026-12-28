@@ -28,7 +28,7 @@ import {
 } from '@/config/appearance';
 import { parseCookieConsent } from '@/lib/cookie-consent';
 import { getQueryClient } from '@/lib/query-client';
-import { getLocale, locales, localizeUrl } from '@/paraglide/runtime.js';
+import { getLocale } from '@/paraglide/runtime.js';
 import { useAppearance } from '@/hooks/use-appearance';
 import { useCookieConsent } from '@/hooks/use-cookie-consent';
 import { CookieConsent } from '@/blocks/cookie-consent';
@@ -41,9 +41,9 @@ import { GoogleOneTap } from '@/components/google-one-tap';
 import { SandboxPreviewBridge } from '@/components/sandbox-preview-bridge';
 import { Toaster } from '@/components/ui/sonner';
 
+import '@fontsource-variable/host-grotesk';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/nunito';
-import '@fontsource-variable/mona-sans/wdth.css';
 import '@fontsource-variable/source-serif-4';
 import '@/styles/globals.css';
 
@@ -125,15 +125,6 @@ const getAnalyticsConfigs = createServerFn().handler(async () => {
 export const Route = createRootRoute({
   loader: () => getAnalyticsConfigs(),
   head: () => {
-    // head() runs on the SSR server AND again on the client during hydration.
-    // On the client, app_url falls back to the localhost dev default when
-    // VITE_APP_URL wasn't inlined into the client bundle at build — which would
-    // emit a second, localhost set of hreflang links. Prefer the live origin
-    // on the client so it always matches; the server uses the configured URL.
-    const appUrl =
-      (typeof window !== 'undefined' && window.location?.origin) ||
-      envConfigs.app_url ||
-      '';
     return {
       meta: [
         { charSet: 'utf-8' },
@@ -142,13 +133,25 @@ export const Route = createRootRoute({
         { name: 'description', content: envConfigs.app_description },
       ],
       links: [
-        { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
-        { rel: 'apple-touch-icon', href: '/favicon.svg' },
-        ...locales.map((loc) => ({
-          rel: 'alternate',
-          hrefLang: loc,
-          href: localizeUrl(`${appUrl}/`, { locale: loc }).href,
-        })),
+        // Google shows a square icon of 48px or a multiple of it in results.
+        { rel: 'icon', href: '/favicon.ico', sizes: '48x48' },
+        {
+          rel: 'icon',
+          href: '/favicon-96.png',
+          type: 'image/png',
+          sizes: '96x96',
+        },
+        {
+          rel: 'icon',
+          href: '/favicon.svg',
+          type: 'image/svg+xml',
+          sizes: 'any',
+        },
+        {
+          rel: 'apple-touch-icon',
+          href: '/apple-touch-icon.png',
+          sizes: '180x180',
+        },
       ],
     };
   },
@@ -180,7 +183,7 @@ function RootComponent() {
         <OperationsTracker
           allowed={!consentEnabled || consent === 'accepted'}
         />
-        <SandboxPreviewBridge />
+        {import.meta.env.DEV && <SandboxPreviewBridge />}
         {/* Appearance on: toasts follow the theme (globals.css). */}
         <Toaster
           position="top-center"

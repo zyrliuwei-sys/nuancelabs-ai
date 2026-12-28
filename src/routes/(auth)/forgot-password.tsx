@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { requestPasswordReset } from '@/core/auth/client';
 import { Link } from '@/core/i18n/navigation';
 import { envConfigs } from '@/config';
+import { privatePageHead } from '@/lib/seo';
 import { m } from '@/paraglide/messages.js';
 import { localizeHref } from '@/paraglide/runtime.js';
 import { usePublicConfig } from '@/hooks/use-public-config';
@@ -62,15 +63,20 @@ function ForgotPasswordPage() {
   return (
     <div className="auth-page flex min-h-svh flex-col items-center justify-center gap-6 p-6 md:p-10">
       <div className="flex w-full max-w-sm flex-col gap-6">
-        <Link href="/" className="display self-center text-xl">
+        <Link
+          href="/"
+          className="self-center text-xl font-semibold tracking-tight"
+        >
           {configs.app_name || envConfigs.app_name}
         </Link>
         <Card>
           <CardHeader className="text-center">
             <CardTitle className="text-xl">
-              {sent
-                ? m['common.sign.reset_link_sent_title']()
-                : m['common.sign.forgot_password_title']()}
+              <h1>
+                {sent
+                  ? m['common.sign.reset_link_sent_title']()
+                  : m['common.sign.forgot_password_title']()}
+              </h1>
             </CardTitle>
             {!sent && (
               <CardDescription>
@@ -168,5 +174,6 @@ function ForgotPasswordPage() {
 }
 
 export const Route = createFileRoute('/(auth)/forgot-password')({
+  head: () => privatePageHead(m['common.sign.forgot_password_title']()),
   component: ForgotPasswordPage,
 });

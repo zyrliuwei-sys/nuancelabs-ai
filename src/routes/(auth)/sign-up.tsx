@@ -8,6 +8,7 @@ import { Link, useRouter } from '@/core/i18n/navigation';
 import { envConfigs } from '@/config';
 import { apiPost } from '@/lib/api-client';
 import { resolveAfterAuthUrl, safeInternalPath } from '@/lib/redirect';
+import { privatePageHead } from '@/lib/seo';
 import { m } from '@/paraglide/messages.js';
 import { localizeHref } from '@/paraglide/runtime.js';
 import { usePublicConfig } from '@/hooks/use-public-config';
@@ -169,13 +170,16 @@ function SignUpPage() {
   return (
     <div className="auth-page flex min-h-svh flex-col items-center justify-center gap-6 p-6 md:p-10">
       <div className="flex w-full max-w-sm flex-col gap-6">
-        <Link href="/" className="display self-center text-xl">
+        <Link
+          href="/"
+          className="self-center text-xl font-semibold tracking-tight"
+        >
           {configs.app_name || envConfigs.app_name}
         </Link>
         <Card>
           <CardHeader className="text-center">
             <CardTitle className="text-xl">
-              {m['common.sign.sign_up_title']()}
+              <h1>{m['common.sign.sign_up_title']()}</h1>
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -349,5 +353,6 @@ function SignUpPage() {
 }
 
 export const Route = createFileRoute('/(auth)/sign-up')({
+  head: () => privatePageHead(m['common.sign.sign_up_title']()),
   component: SignUpPage,
 });

@@ -44,9 +44,10 @@ export type PricingProduct = {
 };
 
 /**
- * Studio plans and credit packs. Every price must stay above what the credits
- * cost upstream (see src/config/generation-models.ts); tests/generations.test.ts
- * checks that. The pricing section reads this catalog, so a change here also
+ * Studio plans and credit packs. A run is charged CREDIT_MULTIPLIER (8) times
+ * its SeeAPI credits (see src/config/generation-models.ts), and one credit sells
+ * for roughly what SeeAPI charges for one of theirs. tests/generations.test.ts
+ * checks that every plan keeps at least four times the upstream cost. The pricing section reads this catalog, so a change here also
  * changes what the page shows.
  */
 export const pricingCatalog: Record<string, PricingProduct> = {
@@ -58,7 +59,7 @@ export const pricingCatalog: Record<string, PricingProduct> = {
     type: PaymentType.SUBSCRIPTION,
     priceInCents: 1900,
     currency: 'usd',
-    credits: 2000,
+    credits: 4000,
     plan: {
       name: 'Starter',
       interval: PaymentInterval.MONTH,
@@ -73,7 +74,7 @@ export const pricingCatalog: Record<string, PricingProduct> = {
     type: PaymentType.SUBSCRIPTION,
     priceInCents: 4900,
     currency: 'usd',
-    credits: 6000,
+    credits: 11000,
     plan: { name: 'Pro', interval: PaymentInterval.MONTH, intervalCount: 1 },
   },
   studio_monthly: {
@@ -84,7 +85,7 @@ export const pricingCatalog: Record<string, PricingProduct> = {
     type: PaymentType.SUBSCRIPTION,
     priceInCents: 9900,
     currency: 'usd',
-    credits: 13500,
+    credits: 24000,
     plan: { name: 'Studio', interval: PaymentInterval.MONTH, intervalCount: 1 },
   },
   starter_yearly: {
@@ -93,9 +94,9 @@ export const pricingCatalog: Record<string, PricingProduct> = {
     planName: 'Starter',
     description: 'Starter Yearly',
     type: PaymentType.SUBSCRIPTION,
-    priceInCents: 18200,
+    priceInCents: 18000,
     currency: 'usd',
-    credits: 24000,
+    credits: 48000,
     plan: { name: 'Starter', interval: PaymentInterval.YEAR, intervalCount: 1 },
   },
   pro_yearly: {
@@ -104,9 +105,9 @@ export const pricingCatalog: Record<string, PricingProduct> = {
     planName: 'Pro',
     description: 'Pro Yearly',
     type: PaymentType.SUBSCRIPTION,
-    priceInCents: 47000,
+    priceInCents: 46800,
     currency: 'usd',
-    credits: 72000,
+    credits: 132000,
     plan: { name: 'Pro', interval: PaymentInterval.YEAR, intervalCount: 1 },
   },
   studio_yearly: {
@@ -115,40 +116,40 @@ export const pricingCatalog: Record<string, PricingProduct> = {
     planName: 'Studio',
     description: 'Studio Yearly',
     type: PaymentType.SUBSCRIPTION,
-    priceInCents: 95000,
+    priceInCents: 94800,
     currency: 'usd',
-    credits: 162000,
+    credits: 288000,
     plan: { name: 'Studio', interval: PaymentInterval.YEAR, intervalCount: 1 },
   },
   credits_small: {
     productId: 'credits_small',
     productName: 'Small pack',
     planName: 'Small pack',
-    description: '1,000 credits',
+    description: '3,000 credits',
     type: PaymentType.ONE_TIME,
-    priceInCents: 1200,
+    priceInCents: 1500,
     currency: 'usd',
-    credits: 1000,
+    credits: 3000,
   },
   credits_medium: {
     productId: 'credits_medium',
     productName: 'Medium pack',
     planName: 'Medium pack',
-    description: '3,000 credits',
+    description: '8,000 credits',
     type: PaymentType.ONE_TIME,
-    priceInCents: 3200,
+    priceInCents: 3900,
     currency: 'usd',
-    credits: 3000,
+    credits: 8000,
   },
   credits_large: {
     productId: 'credits_large',
     productName: 'Large pack',
     planName: 'Large pack',
-    description: '8,000 credits',
+    description: '21,000 credits',
     type: PaymentType.ONE_TIME,
-    priceInCents: 7900,
+    priceInCents: 9900,
     currency: 'usd',
-    credits: 8000,
+    credits: 21000,
   },
 
   // Guest posts (see src/modules/guest-posts). Published permanently, every

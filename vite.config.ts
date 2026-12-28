@@ -121,6 +121,8 @@ export default defineConfig({
       srcDirectory: 'src',
     }),
     viteReact(),
-    nitro(),
+    // Cloudflare compresses assets at the edge. The standalone Node server
+    // can serve pre-compressed JS and CSS directly from the build.
+    nitro({ compressPublicAssets: !isCloudflareBuild }),
   ],
 });

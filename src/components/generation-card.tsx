@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react';
 
-import 'lucide-react';
-
 import { cn } from '@/lib/utils';
 import { ToneBars } from '@/components/tone-bars';
 
@@ -33,7 +31,7 @@ export function GenerationCard({
   const ratio = Math.max((w || 16) / (h || 9), 0.8);
 
   return (
-    <article className="bg-card flex flex-col overflow-hidden rounded-2xl border">
+    <article className="bg-card flex flex-col overflow-hidden">
       <div
         className="bg-muted relative w-full overflow-hidden"
         style={{ aspectRatio: ratio }}

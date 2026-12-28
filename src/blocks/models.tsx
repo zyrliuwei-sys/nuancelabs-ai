@@ -1,78 +1,81 @@
 import { tDynamic } from '@/core/i18n/dynamic';
-import { useRouter } from '@/core/i18n/navigation';
+import { Link, useRouter } from '@/core/i18n/navigation';
 import {
   GENERATION_MODELS,
   generationCredits,
 } from '@/config/generation-models';
 import { saveStudioDraft } from '@/lib/studio-draft';
 import { m } from '@/paraglide/messages.js';
-import { Button } from '@/components/ui/button';
+import { SectionHeading } from '@/components/section-heading';
 
 /** Every model, what it suits and what it costs, straight from the catalog. */
 export function Models() {
   const router = useRouter();
 
   return (
-    <section id="models" className="px-4 pt-24 sm:px-6 sm:pt-36">
-      <div className="mx-auto max-w-[1352px]">
-        <h2 className="display max-w-4xl text-3xl text-balance sm:text-5xl">
-          {m['landing.models.title']()}
-        </h2>
-        <p className="text-muted-foreground mt-5 max-w-2xl text-lg leading-relaxed">
-          {m['landing.models.description']()}
-        </p>
-        <ul className="mt-12">
-          {GENERATION_MODELS.map((model) => {
-            const key = model.id.replaceAll('-', '_');
-            const duration = model.defaultDuration;
-            const count = generationCredits(model, {
-              resolution: model.defaultResolution,
-              duration,
-            });
-            return (
-              <li
-                key={model.id}
-                className="grid gap-x-8 gap-y-3 border-t py-7 md:grid-cols-[4fr_5fr_3fr_auto] md:items-center"
-              >
-                <h3 className="display text-2xl sm:text-3xl">{model.name}</h3>
-                <p className="text-muted-foreground max-w-lg leading-relaxed">
-                  {tDynamic(`landing.models.${key}`)}
-                </p>
-                <p className="text-sm">
-                  <span className="block font-semibold">
-                    {m['landing.models.credits']({ count })}
-                  </span>
-                  <span className="text-muted-foreground">
-                    {duration
-                      ? m['landing.models.clip_cost']({
-                          seconds: duration,
-                          resolution: model.defaultResolution,
-                        })
-                      : m['landing.models.image_cost']({
-                          resolution: model.defaultResolution,
-                        })}
-                  </span>
-                </p>
-                <Button
-                  variant="outline"
-                  className="h-10 w-fit px-4"
-                  aria-label={`${m['landing.models.use']()} ${model.name}`}
-                  onClick={() => {
-                    saveStudioDraft({
-                      type: model.mediaType,
-                      prompt: '',
-                      model: model.id,
-                    });
-                    router.push(`/create?type=${model.mediaType}`);
-                  }}
+    <section id="models" className="pad section-gap scroll-mt-8">
+      <SectionHeading
+        title={m['landing.models.title']()}
+        text={m['landing.models.description']()}
+      />
+      <ul className="mt-10 border-b sm:mt-12">
+        {GENERATION_MODELS.map((model) => {
+          const key = model.id.replaceAll('-', '_');
+          const duration = model.defaultDuration;
+          const count = generationCredits(model, {
+            resolution: model.defaultResolution,
+            duration,
+          });
+          return (
+            <li
+              key={model.id}
+              className="grid grid-cols-[1fr_auto] items-center gap-x-8 gap-y-1.5 border-t py-4 lg:grid-cols-[3fr_5fr_2.4fr_auto]"
+            >
+              <h3 className="display type-h3">
+                <Link
+                  href={`/models/${model.id}`}
+                  className="underline-offset-4 hover:underline"
                 >
-                  {m['landing.models.use']()}
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+                  {model.name}
+                </Link>
+              </h3>
+              <p className="text-muted-foreground max-w-lg leading-normal max-lg:order-1 max-lg:col-span-2">
+                {tDynamic(`landing.models.${key}`)}
+              </p>
+              <p className="leading-snug">
+                <span className="block font-semibold">
+                  {m['landing.models.credits']({ count })}
+                </span>
+                <span className="text-muted-foreground">
+                  {duration
+                    ? m['landing.models.clip_cost']({
+                        seconds: duration,
+                        resolution: model.defaultResolution,
+                      })
+                    : m['landing.models.image_cost']({
+                        resolution: model.defaultResolution,
+                      })}
+                </span>
+              </p>
+              <button
+                type="button"
+                className="text-lit-text focus-visible:ring-ring min-h-10 w-fit py-1 font-semibold underline-offset-4 outline-none hover:underline focus-visible:ring-2 max-lg:order-2"
+                aria-label={`${m['landing.models.use']()} ${model.name}`}
+                onClick={() => {
+                  saveStudioDraft({
+                    tab: `text-to-${model.mediaType}`,
+                    prompt: '',
+                    model: model.id,
+                  });
+                  router.push(`/create?mode=text-to-${model.mediaType}`);
+                }}
+              >
+                {m['landing.models.use']()}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

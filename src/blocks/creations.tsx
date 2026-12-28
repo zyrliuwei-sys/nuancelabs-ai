@@ -1,6 +1,12 @@
 import type { ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Clapperboard, ExternalLink, PenLine, Trash2 } from 'lucide-react';
+import {
+  Clapperboard,
+  ExternalLink,
+  PenLine,
+  Trash2,
+  WandSparkles,
+} from 'lucide-react';
 import { toast } from 'sonner';
 
 import { apiDelete } from '@/lib/api-client';
@@ -17,12 +23,15 @@ import { Button, buttonVariants } from '@/components/ui/button';
 type Actions = {
   /** Use a finished image as the first frame of a video. */
   onAnimate: (item: Generation) => void;
+  /** Change a finished image with a new prompt. */
+  onEdit: (item: Generation) => void;
   onReuse: (item: Generation) => void;
 };
 
 function Creation({
   item: initial,
   onAnimate,
+  onEdit,
   onReuse,
   onDelete,
 }: Actions & { item: Generation; onDelete: (item: Generation) => void }) {
@@ -65,6 +74,12 @@ function Creation({
             >
               <Clapperboard />
               {m['studio.animate']()}
+            </Button>
+          )}
+          {ready && item.mediaType === 'image' && (
+            <Button variant="ghost" size="sm" onClick={() => onEdit(item)}>
+              <WandSparkles />
+              {m['studio.edit']()}
             </Button>
           )}
           <Button variant="ghost" size="sm" onClick={() => onReuse(item)}>

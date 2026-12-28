@@ -1,32 +1,34 @@
 import { Link } from '@/core/i18n/navigation';
+import { clipOf, sceneImage } from '@/config/showcase';
 import { cn } from '@/lib/utils';
 import { m } from '@/paraglide/messages.js';
+import { MovingPicture } from '@/components/moving-picture';
 import { buttonVariants } from '@/components/ui/button';
 
-/** Closes the page on the brand scene at night, text below the picture. */
+/** Closes the page on a night scene that dissolves into the footer. */
 export function CTA() {
   return (
-    <section>
-      <img
-        src="/imgs/light/night.webp"
-        alt=""
-        loading="lazy"
-        width={1920}
-        height={823}
-        className="bg-muted h-[46vh] min-h-72 w-full object-cover object-[57%_60%]"
-      />
-      <div className="mx-auto flex max-w-[1400px] flex-col items-start gap-8 px-4 py-16 sm:px-6 sm:py-24 md:flex-row md:items-end md:justify-between">
-        <div>
-          <h2 className="display max-w-3xl text-4xl text-balance sm:text-6xl">
-            {m['landing.cta.headline']()}
-          </h2>
-          <p className="text-muted-foreground mt-5 max-w-xl text-lg leading-relaxed">
-            {m['landing.cta.subheadline']()}
-          </p>
-        </div>
+    <section className="section-gap">
+      <div className="relative">
+        <MovingPicture
+          src={sceneImage('astronaut')}
+          clip={clipOf(sceneImage('astronaut'))}
+          alt=""
+          className="h-[clamp(21rem,44vw,46rem)] w-full object-cover object-[30%_55%]"
+        />
+        <div aria-hidden className="fade-to-page" />
+      </div>
+      <div className="pad relative -mt-22 pb-16 sm:pb-22">
+        <h2 className="display type-h1">{m['landing.cta.headline']()}</h2>
+        <p className="mt-3.5 mb-6 max-w-xl text-lg leading-relaxed">
+          {m['landing.cta.subheadline']()}
+        </p>
         <Link
           href="/create"
-          className={cn(buttonVariants(), 'h-12 px-7 text-base')}
+          className={cn(
+            buttonVariants(),
+            'bg-lit text-on-lit hover:bg-lit/85 h-12 px-5.5 text-base font-semibold'
+          )}
         >
           {m['landing.nav.create']()}
         </Link>

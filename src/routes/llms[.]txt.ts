@@ -11,6 +11,21 @@ const STATIC_PAGES: { path: string; title: string; description: string }[] = [
     title: 'Studio',
     description: 'Create videos from text or an image, and generate images',
   },
+  {
+    path: '/effects',
+    title: 'Effects',
+    description: 'Ready-made looks for videos and images',
+  },
+  {
+    path: '/prompts',
+    title: 'Prompts',
+    description: 'Video prompts to copy, by category',
+  },
+  {
+    path: '/how-to-use',
+    title: 'How to use',
+    description: 'Guide to prompts, images, sound and credits',
+  },
   { path: '/pricing', title: 'Pricing', description: 'Pricing plans' },
   { path: '/blog', title: 'Blog', description: 'Blog posts and articles' },
 ];

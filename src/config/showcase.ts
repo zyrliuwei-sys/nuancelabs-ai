@@ -1,25 +1,49 @@
-import type { MediaType } from '@/config/generation-models';
+/**
+ * Stills used across the site, in public/imgs/scenes. AI-generated: from Coverr
+ * (coverr.co/license), the first frame of one of our own clips, or drawn for the site. Alt text:
+ * `landing.scenes.<id>` in messages/en.json.
+ */
+export const sceneImage = (id: string) => `/imgs/scenes/${id}.webp`;
 
 /**
- * Example prompts shown on the home page and in the empty studio. The stills
- * live in public/imgs/showcase. Texts: `showcase.<id>.title` / `.prompt`.
+ * Scenes that also have a moving version, in public/clips/scenes. Each clip
+ * starts on its still and loops without a cut.
  */
-export interface ShowcaseItem {
-  id: string;
-  type: MediaType;
-  aspectRatio: '16:9' | '9:16' | '4:3' | '3:4';
+const SCENE_CLIPS = new Set([
+  'dragon',
+  'neon',
+  'train',
+  'astronaut',
+  'whale',
+  'ballroom',
+  'crowd',
+  'rider',
+  'street',
+  'wanderer',
+  'skydragon',
+  'drive',
+  'speaker',
+  'lab',
+  'arcade',
+  'claybear',
+  'oldphoto',
+]);
+/** The clip of a still from `sceneImage`, if it has one. */
+export function clipOf(image: string) {
+  const id = image.match(/^\/imgs\/scenes\/(.+)\.webp$/)?.[1];
+  return id && SCENE_CLIPS.has(id) ? `/clips/scenes/${id}.mp4` : undefined;
 }
 
-export const SHOWCASE: ShowcaseItem[] = [
-  { id: 'lanterns', type: 'video', aspectRatio: '16:9' },
-  { id: 'balloons', type: 'video', aspectRatio: '16:9' },
-  { id: 'boat', type: 'video', aspectRatio: '16:9' },
-  { id: 'cabin', type: 'video', aspectRatio: '16:9' },
-  { id: 'dunes', type: 'video', aspectRatio: '16:9' },
-  { id: 'bottle', type: 'video', aspectRatio: '16:9' },
-  { id: 'vase', type: 'image', aspectRatio: '16:9' },
+/**
+ * The opening scenes, in the order of the strip: the light each one throws on
+ * the page (pale enough for dark text) and where to crop it. Prompts:
+ * `landing.scene_prompts.<id>`.
+ */
+export const HERO_SCENES = [
+  { id: 'ballroom', light: '#e8c48c', position: '50% 45%' },
+  { id: 'whale', light: '#8fd6dc', position: '50% 45%' },
+  { id: 'train', light: '#f0c48f', position: '50% 50%' },
+  { id: 'crowd', light: '#d9b8c4', position: '50% 35%' },
+  { id: 'astronaut', light: '#9cc4f2', position: '50% 40%' },
+  { id: 'dragon', light: '#e8a290', position: '50% 35%' },
 ];
-
-export const showcaseImage = (id: string) => `/imgs/showcase/${id}.webp`;
-export const showcaseItem = (id: string) =>
-  SHOWCASE.find((item) => item.id === id)!;

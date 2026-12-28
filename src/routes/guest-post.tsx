@@ -1,27 +1,22 @@
 import { createFileRoute } from '@tanstack/react-router';
 
+import { privatePageHead, publicPageHead } from '@/lib/seo';
 import { m } from '@/paraglide/messages.js';
-import { getLocale } from '@/paraglide/runtime.js';
 import { Footer } from '@/blocks/footer';
 import { GuestPostLanding } from '@/blocks/guest-post';
 import { Header } from '@/blocks/header';
+import { getGuestPostsOpenFn } from '@/content/posts/server';
 
 export const Route = createFileRoute('/guest-post')({
-  loader: () => {
-    const locale = getLocale();
-    return {
-      title: m['guest_posts.landing.title']({}, { locale }),
-      description: m['guest_posts.landing.description']({}, { locale }),
-    };
-  },
-  head: ({ loaderData }) => ({
-    meta: loaderData
-      ? [
-          { title: loaderData.title },
-          { name: 'description', content: loaderData.description },
-        ]
-      : [],
-  }),
+  loader: () => getGuestPostsOpenFn(),
+  head: ({ loaderData }) =>
+    loaderData
+      ? publicPageHead(
+          '/guest-post',
+          m['guest_posts.landing.title'](),
+          m['guest_posts.landing.description']()
+        )
+      : privatePageHead(m['guest_posts.landing.title']()),
   component: GuestPostPage,
 });
 

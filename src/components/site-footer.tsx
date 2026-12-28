@@ -30,12 +30,14 @@ export interface FooterSocial {
 
 export function SiteFooter({
   tagline,
+  supportEmail,
   columns,
   socials,
   copyright,
   badges,
 }: {
   tagline?: string;
+  supportEmail?: string;
   columns?: FooterColumn[];
   socials?: FooterSocial[];
   copyright?: string;
@@ -44,12 +46,10 @@ export function SiteFooter({
   const year = new Date().getFullYear();
 
   return (
-    <footer className="text-foreground border-t">
-      <div className="mx-auto max-w-[1400px] px-4 pt-14 pb-6 sm:px-6 sm:pt-20">
+    <footer className="border-t">
+      <div className="pad pt-14 pb-8">
         {tagline && (
-          <p className="text-foreground display mb-12 w-full text-3xl sm:text-5xl">
-            {tagline}
-          </p>
+          <p className="display mb-10 max-w-[9em] text-[1.7rem]">{tagline}</p>
         )}
 
         {columns && columns.length > 0 && (
@@ -64,18 +64,16 @@ export function SiteFooter({
             )}
           >
             {columns.map((col) => (
-              <div key={col.title} className="space-y-5">
-                <p className="text-foreground text-[13px] font-semibold tracking-wide">
-                  {col.title}
-                </p>
-                <ul className="space-y-2">
+              <div key={col.title} className="space-y-3">
+                <p className="font-semibold">{col.title}</p>
+                <ul className="space-y-2 max-lg:space-y-0 max-lg:[&_a]:inline-flex max-lg:[&_a]:min-h-10 max-lg:[&_a]:items-center max-lg:[&_button]:min-h-10">
                   {col.links.map((link) => (
                     <li key={link.label}>
                       {link.onClick || !link.href ? (
                         <button
                           type="button"
                           onClick={link.onClick}
-                          className="text-muted-foreground hover:text-foreground text-sm transition-colors"
+                          className="text-muted-foreground hover:text-foreground text-left transition-colors"
                         >
                           {link.label}
                         </button>
@@ -84,7 +82,7 @@ export function SiteFooter({
                           href={link.href}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-muted-foreground hover:text-foreground text-sm transition-colors"
+                          className="text-muted-foreground hover:text-foreground text-left transition-colors"
                         >
                           {link.label}
                         </a>
@@ -92,7 +90,7 @@ export function SiteFooter({
                         <Link
                           href={link.href}
                           target={link.external ? '_blank' : undefined}
-                          className="text-muted-foreground hover:text-foreground text-sm transition-colors"
+                          className="text-muted-foreground hover:text-foreground text-left transition-colors"
                         >
                           {link.label}
                         </Link>
@@ -134,8 +132,16 @@ export function SiteFooter({
         </div>
 
         {/* Bottom bar */}
-        <div className="border-border mt-6 flex flex-col gap-3 border-t pt-5 sm:flex-row sm:items-center sm:justify-between">
-          <span className="text-muted-foreground text-sm sm:ml-auto">
+        <div className="text-muted-foreground mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          {supportEmail && (
+            <a
+              href={`mailto:${supportEmail}`}
+              className="hover:text-foreground inline-flex min-h-10 items-center transition-colors"
+            >
+              {supportEmail}
+            </a>
+          )}
+          <span className="sm:ml-auto">
             {copyright ||
               `© ${year} ${envConfigs.app_name}. All rights reserved.`}
           </span>

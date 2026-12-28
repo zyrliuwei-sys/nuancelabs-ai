@@ -1,16 +1,13 @@
-import type { MediaType } from '@/config/generation-models';
+import { isStudioTab, type StudioPreset } from '@/config/effects';
 
 /**
  * The prompt a visitor typed before reaching the studio: from the home page,
  * from an example, or from the studio itself just before signing in. Kept in
  * this tab only, so prompts never end up in URLs or server logs.
  */
-export interface StudioDraft {
-  type: MediaType;
+export interface StudioDraft extends StudioPreset {
   prompt: string;
-  model?: string;
-  aspectRatio?: string;
-  /** A finished image to animate. */
+  /** A finished image to animate or edit. */
   source?: { preview: string; sourceTaskId: string };
 }
 
@@ -31,7 +28,7 @@ export function takeStudioDraft(): StudioDraft | null {
     sessionStorage.removeItem(KEY);
     const draft = raw ? JSON.parse(raw) : null;
     if (typeof draft?.prompt !== 'string') return null;
-    return { ...draft, type: draft.type === 'image' ? 'image' : 'video' };
+    return isStudioTab(draft.tab) ? draft : null;
   } catch {
     return null;
   }

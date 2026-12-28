@@ -1,47 +1,37 @@
 import { tDynamic } from '@/core/i18n/dynamic';
-import { showcaseImage } from '@/config/showcase';
+import { clipOf, sceneImage } from '@/config/showcase';
 import { m } from '@/paraglide/messages.js';
+import { MovingPicture } from '@/components/moving-picture';
+import { SectionHeading } from '@/components/section-heading';
 
 const USES = [
-  { id: 'product', image: 'bottle' },
-  { id: 'social', image: 'dunes' },
-  { id: 'story', image: 'cabin' },
-  { id: 'background', image: 'balloons' },
+  { id: 'product', image: 'drive', position: 'object-[50%_50%]' },
+  { id: 'social', image: 'skydragon', position: 'object-center' },
+  { id: 'story', image: 'dragon', position: 'object-[45%_50%]' },
+  { id: 'background', image: 'train', position: 'object-[40%_50%]' },
 ];
 
-/** A row of tall frames that scrolls sideways, each with its text below. */
+/** Four frames of one height, each as wide as its format. */
 export function Uses() {
   return (
-    <section id="use-cases" className="pt-24 sm:pt-36">
-      <div className="mx-auto max-w-[1400px] px-4 sm:px-6">
-        <h2 className="display max-w-4xl text-3xl text-balance sm:text-5xl">
-          {m['landing.uses.title']()}
-        </h2>
-        <p className="text-muted-foreground mt-5 max-w-2xl text-lg leading-relaxed">
-          {m['landing.uses.description']()}
-        </p>
-      </div>
-      <div
-        tabIndex={0}
-        role="region"
-        aria-label={m['landing.uses.title']()}
-        className="focus-visible:ring-ring mt-12 flex snap-x scroll-px-4 gap-5 overflow-x-auto px-4 pb-4 outline-none focus-visible:ring-2 sm:scroll-px-[max(1.5rem,calc(50vw-676px))] sm:px-[max(1.5rem,calc(50vw-676px))]"
-      >
-        {USES.map(({ id, image }) => (
-          <article
-            key={id}
-            className="w-[78vw] shrink-0 snap-start sm:w-[24rem] xl:w-[26rem]"
-          >
-            <img
-              src={showcaseImage(image)}
-              alt={tDynamic(`showcase.${image}.title`)}
-              loading="lazy"
-              className="bg-muted aspect-[4/5] w-full rounded-xl object-cover"
+    <section id="use-cases" className="pad section-gap">
+      <SectionHeading
+        title={m['landing.uses.title']()}
+        text={m['landing.uses.description']()}
+      />
+      <div className="mt-10 grid gap-x-5 gap-y-8 sm:mt-12 sm:grid-cols-2 lg:grid-cols-[1.05fr_0.85fr_1.35fr_1.35fr]">
+        {USES.map(({ id, image, position }) => (
+          <article key={id}>
+            <MovingPicture
+              src={sceneImage(image)}
+              clip={clipOf(sceneImage(image))}
+              alt={tDynamic(`landing.scenes.${image}`)}
+              className={`h-[clamp(14.5rem,27vw,24.5rem)] w-full object-cover ${position}`}
             />
-            <h3 className="display mt-5 text-xl">
+            <h3 className="display type-h3 mt-4">
               {tDynamic(`landing.uses.${id}.title`)}
             </h3>
-            <p className="text-muted-foreground mt-2 leading-relaxed">
+            <p className="text-muted-foreground mt-1.5 leading-relaxed">
               {tDynamic(`landing.uses.${id}.description`)}
             </p>
           </article>

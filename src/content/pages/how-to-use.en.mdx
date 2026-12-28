@@ -1,0 +1,53 @@
+import { envConfigs } from '../../config/index';
+
+export const meta = {
+  title: `How to use ${envConfigs.app_name}`,
+  description:
+    'Make an image from a prompt, refine it and animate it. You can also start a video directly from text.',
+  updated_at: '2026-12-28',
+};
+
+## Choose a starting point
+
+Open the [studio](/create) and choose a tab. You can explore the settings before you sign in. Sign in when you are ready to generate.
+
+- [Text to image](/create?mode=text-to-image) turns a description into a still picture.
+- [Edit image](/create?mode=image-to-image) changes an existing picture based on your instructions.
+- [Text to video](/create?mode=text-to-video) builds a clip from a description of a shot.
+- [Image to video](/create?mode=image-to-video) starts with a first frame and a description of the movement.
+
+## Make your first image
+
+Choose **Text to image** and try this prompt.
+
+> A red paper boat floats on a quiet lake at dusk. Frame it close to the water, with the boat in the lower left and soft pink reflections across the lake.
+
+Pick a model, aspect ratio and resolution. Use **Versions** to request up to four images. Check the total credit cost, then generate. Each version has its own credit charge.
+
+## Refine the picture
+
+Open [My creations](/settings/creations), find a result and select **Edit**. Be specific about what should stay the same.
+
+> Change the paper from red to deep blue. Keep the folds, the camera angle and the pink reflections.
+
+Use **Reuse prompt** if you want to try a different composition from the original description.
+
+## Turn the image into a clip
+
+Choose **Animate** on your image. The studio uses it as the first frame. Describe the motion in a new prompt.
+
+> The boat rocks gently as a ripple crosses the lake. The camera stays at water level and follows the boat to the right.
+
+Choose a video model and clip length. If the model can generate sound, it is on by default and you can turn it off. Review the credit cost and select **Generate video**.
+
+To skip the image step, open **Text to video** and combine the scene and motion in one prompt. You can also adapt an example from [Prompts](/prompts) or [Effects](/effects).
+
+## Working with your own files
+
+Where uploads are available, use a JPG or PNG up to 10 MB. Some models also accept WebP. If a model offers a sound reference, use an MP3 or WAV file between 2 and 30 seconds long, up to 10 MB. Only submit files you have permission to use, including any faces, voices and music.
+
+## Find results and get help
+
+You can leave the studio and check progress in **My creations**. Open the finished file and download a copy for your records. If a generation fails, its credits return automatically. See the [refund policy](/refund-policy) for details.
+
+For help, email [support@nuancelabs.video](mailto:support@nuancelabs.video) with the model, the approximate time of the request and any error message. Leave out passwords and private files.

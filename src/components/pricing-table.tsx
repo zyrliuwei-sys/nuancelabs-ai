@@ -1,214 +1,141 @@
-'use client';
+import { useId, useState } from 'react';
 
-import { useState, type ComponentType, type SVGProps } from 'react';
-import { useMutation } from '@tanstack/react-query';
-import { Check } from 'lucide-react';
-
-import { apiPost } from '@/lib/api-client';
-import { track } from '@/lib/track';
 import { cn } from '@/lib/utils';
-import { m } from '@/paraglide/messages.js';
-import { getLocale } from '@/paraglide/runtime.js';
-import { Button } from '@/components/ui/button';
-
-type IconComponent = ComponentType<SVGProps<SVGSVGElement>>;
-
-export type PricingFeature =
-  string | { icon?: IconComponent; label: string; tooltip?: string };
 
 export interface PricingPlan {
   id: string;
   name: string;
   description?: string;
+  /** Main price, already formatted. */
   price: string;
-  originalPrice?: string;
-  currency?: string;
-  interval?: string;
+  /** Small text after the price, e.g. "a month". */
+  priceNote?: string;
+  /** What is charged and when, e.g. "$180 billed once a year". */
+  billing?: string;
+  /** The credits this plan gives, e.g. "4,000 credits". */
+  creditsLabel: string;
+  /** Price per 1,000 credits, so plans can be compared. */
+  rate?: string;
   featured?: boolean;
   badge?: string;
-  features: PricingFeature[];
-  buttonText?: string;
-  productId?: string;
-  productName?: string;
-  paymentProvider?: string;
-  priceInCents?: number;
-  credits?: number;
-  creditsValidDays?: number;
-  plan?: {
-    name: string;
-    interval: string;
-    intervalCount: number;
-  };
+  features: string[];
+  buttonText: string;
+  productId: string;
 }
 
 export interface PricingGroup {
   key: string;
   label: string;
+  /** Short note in the switch, e.g. "Save 20%". */
+  note?: string;
   plans: PricingPlan[];
 }
 
+/** A switch between billing types over three plans in one panel. */
 export function PricingTable({
   groups,
-  onCheckout,
+  defaultGroup,
+  label,
+  pendingText,
+  loadingId,
+  onSelect,
 }: {
   groups: PricingGroup[];
-  onCheckout?: (plan: PricingPlan) => void;
+  defaultGroup?: string;
+  /** Accessible name of the switch. */
+  label: string;
+  pendingText: string;
+  /** The plan whose checkout is opening. */
+  loadingId?: string | null;
+  onSelect: (plan: PricingPlan) => void;
 }) {
-  const [activeGroup, setActiveGroup] = useState(groups[0]?.key || '');
-  const [loadingId, setLoadingId] = useState<string | null>(null);
-
-  const currentGroup = groups.find((g) => g.key === activeGroup) || groups[0];
-
-  const checkoutMutation = useMutation({
-    mutationFn: (plan: PricingPlan) =>
-      apiPost<{ checkout_url?: string }>('/api/payment/checkout', {
-        product_id: plan.productId,
-        product_name: plan.productName || plan.name,
-        plan_name: plan.plan?.name || plan.name,
-        price: plan.priceInCents,
-        currency: plan.currency || 'usd',
-        type: plan.plan ? 'subscription' : 'one-time',
-        description: plan.name,
-        plan: plan.plan,
-        credits: plan.credits,
-        credits_valid_days: plan.creditsValidDays,
-        payment_provider: plan.paymentProvider || 'stripe',
-        // Land on the order list so the user sees the payment they just made,
-        // in the language they paid in.
-        redirect: '/settings/payments',
-        locale: getLocale(),
-      }),
-    onSuccess: (data) => {
-      if (data?.checkout_url) {
-        window.location.href = data.checkout_url;
-      }
-    },
-    onSettled: () => {
-      setLoadingId(null);
-    },
-  });
-
-  function handleCheckout(plan: PricingPlan) {
-    // Shows in the admin user timeline; ignored for signed-out visitors.
-    track('plan_selected', {
-      plan: plan.id,
-      product: plan.productId ?? null,
-      interval: plan.plan?.interval ?? plan.interval ?? null,
-    });
-    if (onCheckout) {
-      onCheckout(plan);
-      return;
-    }
-
-    if (!plan.productId || !plan.priceInCents) return;
-
-    setLoadingId(plan.id);
-    checkoutMutation.mutate(plan);
-  }
+  const name = useId();
+  const [active, setActive] = useState(defaultGroup ?? groups[0].key);
+  const current = groups.find((group) => group.key === active) ?? groups[0];
 
   return (
-    <div className="space-y-10">
-      {/* Group tabs — pill toggle */}
-      {groups.length > 1 && (
-        <div className="flex justify-start">
-          <div className="border-border bg-muted/40 inline-flex items-center rounded-lg border p-1">
-            {groups.map((group) => (
-              <button
-                key={group.key}
-                onClick={() => setActiveGroup(group.key)}
-                className={cn(
-                  'rounded-lg px-5 py-1.5 text-sm font-medium transition-colors',
-                  activeGroup === group.key
-                    ? 'bg-background text-foreground shadow-sm'
-                    : 'text-muted-foreground hover:text-foreground'
-                )}
-              >
-                {group.label}
-              </button>
-            ))}
-          </div>
+    <div>
+      <fieldset>
+        <legend className="sr-only">{label}</legend>
+        <div className="bg-muted inline-flex max-w-full flex-wrap gap-0.5 rounded-md p-0.75">
+          {groups.map((group) => (
+            <label
+              key={group.key}
+              className={cn(
+                'has-focus-visible:ring-ring flex h-10 cursor-pointer items-center gap-2 rounded-sm px-4 font-medium transition-colors has-focus-visible:ring-2',
+                group.key === current.key
+                  ? 'bg-foreground text-background'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
+            >
+              <input
+                type="radio"
+                name={name}
+                className="sr-only"
+                checked={group.key === current.key}
+                onChange={() => setActive(group.key)}
+              />
+              {group.label}
+              {group.note && (
+                <span className="bg-lit text-on-lit rounded-sm px-1.5 py-0.5 text-sm font-semibold whitespace-nowrap max-sm:hidden">
+                  {group.note}
+                </span>
+              )}
+            </label>
+          ))}
         </div>
-      )}
+      </fieldset>
 
-      {/* Plans grid */}
-      <div
-        className={cn(
-          'grid gap-4',
-          currentGroup?.plans.length === 2
-            ? 'max-w-3xl sm:grid-cols-2'
-            : currentGroup?.plans.length === 3
-              ? 'sm:grid-cols-2 lg:grid-cols-3'
-              : 'max-w-6xl sm:grid-cols-2 lg:grid-cols-4'
-        )}
-      >
-        {currentGroup?.plans.map((plan) => (
-          <div
+      <div className="bg-card mt-6 grid overflow-hidden rounded-lg max-lg:divide-y lg:grid-cols-3">
+        {current.plans.map((plan) => (
+          <article
             key={plan.id}
-            className={cn(
-              'border-border relative flex flex-col rounded-2xl border p-8 transition-all',
-              plan.featured
-                ? 'bg-card border-primary ring-primary ring-1'
-                : 'bg-background hover:border-foreground/30'
-            )}
+            aria-label={plan.name}
+            className={cn('flex flex-col p-7', plan.featured && 'bg-secondary')}
           >
-            {/* Plan name */}
-            {plan.name && (
-              <p className="text-foreground mb-2 text-sm font-medium">
-                {plan.name}
-              </p>
-            )}
-
-            {/* Price */}
-            <div className="mb-2 flex items-baseline gap-1">
-              <span className="display text-5xl tabular-nums">
-                {plan.price}
-              </span>
-              {plan.interval && (
-                <span className="text-muted-foreground text-sm">
-                  /{plan.interval}
+            <div className="flex min-h-7.5 items-center justify-between gap-3">
+              <h3 className="display type-h3">{plan.name}</h3>
+              {plan.badge && (
+                <span className="text-lit-text font-semibold whitespace-nowrap">
+                  {plan.badge}
                 </span>
               )}
             </div>
-            {plan.originalPrice && (
-              <span className="text-muted-foreground mb-1 text-sm line-through">
-                {plan.originalPrice}
-              </span>
-            )}
-
-            {/* Description */}
             {plan.description && (
-              <p className="text-muted-foreground mb-8 text-sm">
-                {plan.description}
-              </p>
+              <p className="text-muted-foreground">{plan.description}</p>
             )}
-
-            {/* CTA — full-width pill */}
-            <Button
-              variant={plan.featured ? 'default' : 'outline'}
-              className="h-10 w-full rounded-lg text-sm font-medium"
-              onClick={() => handleCheckout(plan)}
-              disabled={loadingId === plan.id}
-            >
-              {loadingId === plan.id
-                ? m['common.pricing.processing']()
-                : plan.buttonText || m['common.pricing.get_started']()}
-            </Button>
-
-            {/* Features */}
-            <ul className="mt-8 space-y-3">
-              {plan.features.map((feature, i) => {
-                const isObj = typeof feature !== 'string';
-                const Icon: IconComponent = (isObj && feature.icon) || Check;
-                const label = isObj ? feature.label : feature;
-                return (
-                  <li key={i} className="flex items-center gap-2.5 text-sm">
-                    <Icon className="text-muted-foreground size-4 shrink-0" />
-                    <span className="text-foreground/90">{label}</span>
-                  </li>
-                );
-              })}
+            <p className="mt-6 mb-4 flex flex-wrap items-baseline gap-x-2.5">
+              <span className="text-[3.75rem] leading-none tracking-[-0.04em]">
+                {plan.price}
+              </span>
+              {plan.priceNote && (
+                <span className="text-muted-foreground">{plan.priceNote}</span>
+              )}
+            </p>
+            <p className="text-[1.0625rem] font-semibold">
+              {plan.creditsLabel}
+            </p>
+            <div className="text-muted-foreground leading-relaxed">
+              {plan.rate && <p>{plan.rate}</p>}
+              {plan.billing && <p>{plan.billing}</p>}
+            </div>
+            <ul className="border-foreground/15 mt-5 mb-7 space-y-2 border-t pt-5">
+              {plan.features.map((feature) => (
+                <li key={feature}>{feature}</li>
+              ))}
             </ul>
-          </div>
+            <button
+              type="button"
+              className={cn(
+                'focus-visible:ring-ring mt-auto h-12 w-full rounded-md font-semibold transition-[background-color,opacity] outline-none hover:opacity-85 focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50',
+                plan.featured ? 'bg-lit text-on-lit' : 'bg-accent'
+              )}
+              disabled={!!loadingId}
+              onClick={() => onSelect(plan)}
+            >
+              {loadingId === plan.id ? pendingText : plan.buttonText}
+            </button>
+          </article>
         ))}
       </div>
     </div>

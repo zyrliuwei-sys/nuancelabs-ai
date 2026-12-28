@@ -1,5 +1,3 @@
-'use client';
-
 import { useMemo, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -13,6 +11,7 @@ import {
 import { pricingCatalog } from '@/config/pricing';
 import { apiPost } from '@/lib/api-client';
 import { currentPathWithQuery } from '@/lib/redirect';
+import { track } from '@/lib/track';
 import { m } from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
 import { usePublicConfig } from '@/hooks/use-public-config';
@@ -25,6 +24,7 @@ import {
   type PricingGroup,
   type PricingPlan,
 } from '@/components/pricing-table';
+import { SectionHeading } from '@/components/section-heading';
 
 const ALL_PROVIDERS: PaymentProvider[] = [
   'stripe',
@@ -34,16 +34,34 @@ const ALL_PROVIDERS: PaymentProvider[] = [
   'wechat',
 ];
 
-const formatPrice = (cents: number) =>
-  `$${(cents / 100).toLocaleString('en-US')}`;
+const dollars = (cents: number) =>
+  `$${(cents / 100).toLocaleString('en-US', {
+    minimumFractionDigits: cents % 100 ? 2 : 0,
+  })}`;
+const number = (value: number) => value.toLocaleString('en-US');
 
-// What "about N clips" on each plan counts.
+// What "enough for N clips" on each plan counts.
 const clipModel = getGenerationModel('veo-3-1-lite')!;
 const clipCredits = generationCredits(clipModel, { resolution: '720p' });
+const imageModel = getGenerationModel('nano-banana-3')!;
+const imageCredits = generationCredits(imageModel, { resolution: '1K' });
+
+/** What a year costs less than twelve months, for the switch. */
+const yearlySaving = Math.floor(
+  100 *
+    Math.min(
+      ...['starter', 'pro', 'studio'].map(
+        (id) =>
+          1 -
+          pricingCatalog[`${id}_yearly`].priceInCents /
+            (pricingCatalog[`${id}_monthly`].priceInCents * 12)
+      )
+    )
+);
 
 export function Pricing({
   title,
-  as: Heading = 'h2',
+  as = 'h2',
 }: { title?: string; as?: 'h1' | 'h2' } = {}) {
   const router = useRouter();
   const { data: session } = useSession();
@@ -64,43 +82,48 @@ export function Pricing({
   const plan = (id: string, name: string, description: string): PricingPlan => {
     const product = pricingCatalog[id];
     const yearly = product.plan?.interval === 'year';
-    const monthly = yearly
-      ? pricingCatalog[id.replace('_yearly', '_monthly')]
-      : undefined;
-    const credits = product.credits.toLocaleString('en-US');
+    const credits = number(product.credits);
+    const price = dollars(product.priceInCents);
+    const featured = id.startsWith('pro_') || id === 'credits_medium';
     return {
       id,
       name,
       description,
-      price: formatPrice(product.priceInCents),
-      originalPrice: monthly
-        ? formatPrice(monthly.priceInCents * 12)
-        : undefined,
-      interval: product.plan ? (yearly ? 'yr' : 'mo') : undefined,
-      featured: id.startsWith('pro_') || id === 'credits_medium',
+      price: yearly ? dollars(product.priceInCents / 12) : price,
+      priceNote: product.plan
+        ? m['landing.pricing.per_month']()
+        : m['landing.pricing.one_payment'](),
+      billing: !product.plan
+        ? m['landing.pricing.billed_once']()
+        : yearly
+          ? m['landing.pricing.billed_yearly']({ price })
+          : m['landing.pricing.billed_monthly'](),
+      creditsLabel: !product.plan
+        ? m['landing.pricing.credits_once']({ credits })
+        : yearly
+          ? m['landing.pricing.credits_year']({ credits })
+          : m['landing.pricing.credits_month']({ credits }),
+      rate: m['landing.pricing.rate']({
+        price: `$${((product.priceInCents / product.credits) * 10).toFixed(2)}`,
+      }),
+      featured,
+      badge: featured ? m['landing.pricing.featured']() : undefined,
       features: [
-        !product.plan
-          ? m['landing.pricing.credits_once']({ credits })
-          : yearly
-            ? m['landing.pricing.credits_year']({ credits })
-            : m['landing.pricing.credits_month']({ credits }),
         m['landing.pricing.clips']({
-          count: Math.floor(product.credits / clipCredits).toLocaleString(
-            'en-US'
-          ),
+          count: number(Math.floor(product.credits / clipCredits)),
           model: clipModel.name,
+        }),
+        m['landing.pricing.images']({
+          count: number(Math.floor(product.credits / imageCredits)),
+          model: imageModel.name,
         }),
         m['landing.pricing.all_models'](),
         m['landing.pricing.no_expiry'](),
       ],
       buttonText: product.plan
         ? m['landing.pricing.choose']({ name })
-        : m['landing.pricing.buy_pack'](),
+        : m['landing.pricing.buy_pack']({ credits }),
       productId: product.productId,
-      priceInCents: product.priceInCents,
-      currency: product.currency,
-      credits: product.credits,
-      plan: product.plan,
     };
   };
   const tiers = (interval: 'monthly' | 'yearly') => [
@@ -123,6 +146,27 @@ export function Pricing({
 
   const groups: PricingGroup[] = [
     {
+      key: 'once',
+      label: m['landing.pricing.packs'](),
+      plans: [
+        plan(
+          'credits_small',
+          m['landing.pricing.pack_small'](),
+          m['landing.pricing.pack_small_desc']()
+        ),
+        plan(
+          'credits_medium',
+          m['landing.pricing.pack_medium'](),
+          m['landing.pricing.pack_medium_desc']()
+        ),
+        plan(
+          'credits_large',
+          m['landing.pricing.pack_large'](),
+          m['landing.pricing.pack_large_desc']()
+        ),
+      ],
+    },
+    {
       key: 'monthly',
       label: m['landing.pricing.monthly'](),
       plans: tiers('monthly'),
@@ -130,28 +174,8 @@ export function Pricing({
     {
       key: 'yearly',
       label: m['landing.pricing.yearly'](),
+      note: m['landing.pricing.save']({ percent: yearlySaving }),
       plans: tiers('yearly'),
-    },
-    {
-      key: 'packs',
-      label: m['landing.pricing.packs'](),
-      plans: [
-        plan(
-          'credits_small',
-          m['landing.pricing.pack_small'](),
-          m['landing.pricing.pack_desc']()
-        ),
-        plan(
-          'credits_medium',
-          m['landing.pricing.pack_medium'](),
-          m['landing.pricing.pack_desc']()
-        ),
-        plan(
-          'credits_large',
-          m['landing.pricing.pack_large'](),
-          m['landing.pricing.pack_desc']()
-        ),
-      ],
     },
   ];
 
@@ -163,17 +187,9 @@ export function Pricing({
       plan: PricingPlan;
       provider: PaymentProvider;
     }) =>
+      // The server looks up price, credits and billing by product id.
       apiPost<{ checkout_url?: string }>('/api/payment/checkout', {
         product_id: plan.productId,
-        product_name: plan.productName || plan.name,
-        plan_name: plan.plan?.name || plan.name,
-        price: plan.priceInCents,
-        currency: plan.currency || 'usd',
-        type: plan.plan ? 'subscription' : 'one-time',
-        description: plan.name,
-        plan: plan.plan,
-        credits: plan.credits,
-        credits_valid_days: plan.creditsValidDays,
         payment_provider: provider,
         // Land on the order list so the user sees the payment they just made.
         redirect: '/settings/payments',
@@ -181,14 +197,14 @@ export function Pricing({
       }),
     onSuccess: (data) => {
       if (!data?.checkout_url) {
-        toast.error('Checkout failed');
+        toast.error(m['landing.pricing.checkout_failed']());
         setLoadingProvider(null);
         return;
       }
       window.location.href = data.checkout_url;
     },
     onError: (err: any) => {
-      toast.error(err?.message || 'Checkout failed');
+      toast.error(err?.message || m['landing.pricing.checkout_failed']());
       setLoadingProvider(null);
     },
   });
@@ -198,10 +214,21 @@ export function Pricing({
     checkoutMutation.mutate({ plan, provider });
   }
 
-  async function handleCheckout(plan: PricingPlan) {
+  function handleCheckout(plan: PricingPlan) {
+    // Shows in the admin user timeline; ignored for signed-out visitors.
+    track('plan_selected', {
+      plan: plan.id,
+      product: plan.productId,
+      interval: pricingCatalog[plan.id].plan?.interval ?? null,
+    });
     if (!session?.user) {
       const callbackUrl = encodeURIComponent(currentPathWithQuery('/pricing'));
       router.push(`/sign-in?callbackUrl=${callbackUrl}`);
+      return;
+    }
+
+    if (configsData && !enabledProviders.length) {
+      toast.error(m['landing.pricing.not_open']());
       return;
     }
 
@@ -216,7 +243,7 @@ export function Pricing({
       return;
     }
 
-    await startCheckout(plan, defaultProvider);
+    startCheckout(plan, defaultProvider);
   }
 
   function handleProviderSelect(provider: PaymentProvider) {
@@ -225,17 +252,26 @@ export function Pricing({
   }
 
   return (
-    <section id="pricing" className="px-4 pt-24 sm:px-6 sm:pt-36">
-      <div className="mx-auto max-w-[1352px]">
-        <div className="mb-10">
-          <Heading className="display text-3xl sm:text-5xl">
-            {title ?? m['landing.pricing.title']()}
-          </Heading>
-          <p className="text-muted-foreground mt-5 max-w-2xl text-lg leading-relaxed">
-            {m['landing.pricing.description']()}
-          </p>
-        </div>
-        <PricingTable groups={groups} onCheckout={handleCheckout} />
+    <section id="pricing" className="pad section-gap">
+      <div>
+        <SectionHeading
+          as={as}
+          className="mb-8 sm:mb-10"
+          title={title ?? m['landing.pricing.title']()}
+          text={m['landing.pricing.description']()}
+        />
+        <PricingTable
+          groups={groups}
+          defaultGroup="monthly"
+          label={m['landing.pricing.switch']()}
+          pendingText={m['common.pricing.processing']()}
+          loadingId={
+            checkoutMutation.isPending || checkoutMutation.data?.checkout_url
+              ? checkoutMutation.variables?.plan.id
+              : null
+          }
+          onSelect={handleCheckout}
+        />
       </div>
 
       <PaymentProviderModal
@@ -251,7 +287,11 @@ export function Pricing({
         loadingProvider={loadingProvider}
         onSelect={handleProviderSelect}
         planName={pendingPlan?.name}
-        price={pendingPlan?.price}
+        price={
+          pendingPlan
+            ? dollars(pricingCatalog[pendingPlan.id].priceInCents)
+            : undefined
+        }
       />
     </section>
   );
