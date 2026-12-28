@@ -124,7 +124,7 @@ globalThis.fetch = (async (input: any, init: any = {}) => {
   };
   if (url.startsWith('https://api.seeapi.com/v1/inferences')) {
     assert.equal(init.headers.Authorization, 'Bearer test-key');
-    assert.equal(init.redirect, 'error');
+    assert.equal(init.redirect, 'manual');
     reviews.push(call);
     return assess(call);
   }

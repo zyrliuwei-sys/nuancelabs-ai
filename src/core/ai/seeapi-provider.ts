@@ -57,7 +57,8 @@ export class SeeApiProvider implements AIProvider {
           Authorization: `Bearer ${this.apiKey}`,
           ...init.headers,
         },
-        redirect: 'error',
+        // Workers reject 'error'. A 3xx is not followed and fails the ok check.
+        redirect: 'manual',
         signal: init.signal ?? AbortSignal.timeout(25_000),
       });
     } catch {
