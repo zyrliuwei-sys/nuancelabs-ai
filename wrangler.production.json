@@ -1,0 +1,37 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "nuancelabs-ai",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true
+  },
+  "routes": [
+    {
+      "pattern": "nuancelabs.video",
+      "custom_domain": true
+    }
+  ],
+  "vars": {
+    "DATABASE_PROVIDER": "d1",
+    "VITE_APP_URL": "https://nuancelabs.video",
+    "VITE_APP_NAME": "Nuance Labs AI",
+    "R2_BUCKET_NAME": "nuancelabs-ai"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "nuancelabs-ai",
+      "database_id": "ab9e5b04-e482-4113-9714-cac9f2937f16",
+      "migrations_dir": "drizzle",
+      "remote": true
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "BUCKET",
+      "bucket_name": "nuancelabs-ai",
+      "remote": true
+    }
+  ]
+}

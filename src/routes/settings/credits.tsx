@@ -6,6 +6,7 @@ import { Coins } from 'lucide-react';
 import { tDynamic } from '@/core/i18n/dynamic';
 import { Link } from '@/core/i18n/navigation';
 import { apiGet, type PageResult } from '@/lib/api-client';
+import { privatePageHead } from '@/lib/seo';
 import { cn } from '@/lib/utils';
 import { m } from '@/paraglide/messages.js';
 import { DataTable, type Column } from '@/components/data-table';
@@ -31,6 +32,15 @@ type CreditRow = {
 const TABS = ['all', 'grant', 'consume'] as const;
 type Tab = (typeof TABS)[number];
 
+const SCENES = [
+  'payment',
+  'subscription',
+  'renewal',
+  'gift',
+  'reward',
+  'refund',
+  'ai_task',
+];
 const PAGE_SIZE = 20;
 
 function CreditsPage() {
@@ -86,13 +96,18 @@ function CreditsPage() {
         <Badge
           variant={r.transactionType === 'consume' ? 'secondary' : 'default'}
         >
-          {r.transactionType}
+          {r.transactionType === 'consume'
+            ? m['settings.credits.tab_consume']()
+            : m['settings.credits.tab_grant']()}
         </Badge>
       ),
     },
     {
       header: m['settings.credits.scene'](),
-      cell: (r) => r.transactionScene || '—',
+      cell: (r) =>
+        SCENES.includes(r.transactionScene ?? '')
+          ? tDynamic(`settings.credits.scene_${r.transactionScene}`)
+          : r.transactionScene || '—',
     },
     {
       header: m['settings.credits.credits'](),
@@ -207,6 +222,7 @@ function CreditsPage() {
 }
 
 export const Route = createFileRoute('/settings/credits')({
+  head: () => privatePageHead(m['settings.nav.credits']()),
   component: () => (
     <FeatureGate feature="credits">
       <CreditsPage />

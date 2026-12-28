@@ -5,6 +5,7 @@ import { Plus } from 'lucide-react';
 import { tDynamic } from '@/core/i18n/dynamic';
 import { Link, useRouter } from '@/core/i18n/navigation';
 import type { MediaType } from '@/config/generation-models';
+import { privatePageHead } from '@/lib/seo';
 import { saveStudioDraft } from '@/lib/studio-draft';
 import { m } from '@/paraglide/messages.js';
 import { useGenerations, type Generation } from '@/hooks/use-generations';
@@ -117,5 +118,6 @@ function CreationsPage() {
 }
 
 export const Route = createFileRoute('/settings/creations')({
+  head: () => privatePageHead(m['studio.creations']()),
   component: CreationsPage,
 });

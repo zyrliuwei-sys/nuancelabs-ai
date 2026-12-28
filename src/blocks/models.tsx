@@ -44,7 +44,9 @@ export function Models() {
               </p>
               <p className="leading-snug">
                 <span className="block font-semibold">
-                  {m['landing.models.credits']({ count })}
+                  {m['landing.models.credits']({
+                    count: count.toLocaleString('en-US'),
+                  })}
                 </span>
                 <span className="text-muted-foreground">
                   {duration

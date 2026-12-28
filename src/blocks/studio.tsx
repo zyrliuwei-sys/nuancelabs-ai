@@ -13,6 +13,7 @@ import {
 } from '@/config/effects';
 import {
   fitDuration,
+  formatName,
   generationCredits,
   getGenerationModel,
   MAX_IMAGE_COUNT,
@@ -31,6 +32,7 @@ import {
   MAX_AUDIO_SECONDS,
   MIN_AUDIO_SECONDS,
 } from '@/lib/audio-file';
+import { orList } from '@/lib/or-list';
 import { currentPathWithQuery } from '@/lib/redirect';
 import { saveStudioDraft, takeStudioDraft } from '@/lib/studio-draft';
 import { track } from '@/lib/track';
@@ -115,10 +117,13 @@ export function Studio({
   preset,
   initialPrompt = '',
   embedded,
+  onTabChange,
 }: {
   preset: StudioPreset;
   initialPrompt?: string;
   embedded?: boolean;
+  /** Lets the page keep its address in step with the open tab. */
+  onTabChange?: (tab: StudioTab) => void;
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -165,6 +170,7 @@ export function Studio({
   };
   const versions = type === 'image' ? count : 1;
   const cost = generationCredits(model, settings) * versions;
+  const imageFormats = orList(model.imageFormats.map(formatName));
   const ratioFromImage = mode === 'image-to-video' && !!model.adaptiveFromImage;
 
   /** Fill the form from an effect, a gallery prompt or a saved draft. */
@@ -183,6 +189,11 @@ export function Studio({
 
   // The header links here with another mode while the page is already open.
   useEffect(() => setTab(preset.tab), [preset.tab]);
+
+  // Without this, that link does nothing once another tab was picked here.
+  useEffect(() => {
+    if (tab !== preset.tab) onTabChange?.(tab);
+  }, [tab]);
 
   useEffect(() => {
     const draft = takeStudioDraft();
@@ -281,12 +292,12 @@ export function Studio({
   }
 
   function submit() {
+    if (!signedIn) return goToSignIn();
     if (!prompt.trim()) {
       toast.error(m['studio.prompt_required']());
       promptRef.current?.focus();
       return;
     }
-    if (!signedIn) return goToSignIn();
     if (usesImage && !image) {
       toast.error(m['studio.image_required']());
       return;
@@ -319,8 +330,11 @@ export function Studio({
       toast.message(m['studio.sign_in_to_upload']());
       return;
     }
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      toast.error(m['studio.image_format']());
+    const format = file.type.replace('image/', '').replace('jpeg', 'jpg');
+    if (!model.imageFormats.includes(format)) {
+      toast.error(
+        m['studio.image_format']({ model: model.name, formats: imageFormats })
+      );
       return;
     }
     if (file.size > MAX_IMAGE_BYTES) {
@@ -482,7 +496,11 @@ export function Studio({
                   ) : (
                     <ImagePlus className="text-foreground size-5 shrink-0" />
                   )}
-                  <span>{tDynamic(`studio.image_hint_${type}`)}</span>
+                  <span>
+                    {type === 'image'
+                      ? m['studio.image_hint_image']({ formats: imageFormats })
+                      : m['studio.image_hint_video']({ formats: imageFormats })}
+                  </span>
                 </button>
               )}
               <input

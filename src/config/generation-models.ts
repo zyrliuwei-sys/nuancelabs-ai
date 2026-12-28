@@ -247,6 +247,10 @@ export function modelForLength(
 }
 
 /** Credits a user pays for one run. Whole credits, always rounded up. */
+/** An image format the way people write it. */
+export const formatName = (format: string) =>
+  format === 'webp' ? 'WebP' : format.toUpperCase();
+
 export function generationCredits(
   model: GenerationModel,
   options: { resolution: string; duration?: number }

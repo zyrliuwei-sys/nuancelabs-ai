@@ -25,7 +25,7 @@ import { Input } from '@/components/ui/input';
 
 const signInSchema = z.object({
   email: z.string().email(m['common.sign.email_placeholder']()),
-  password: z.string().min(1),
+  password: z.string().min(1, m['common.sign.password_placeholder']()),
 });
 
 function SignInPage() {

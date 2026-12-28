@@ -78,7 +78,7 @@ function ForgotPasswordPage() {
                   : m['common.sign.forgot_password_title']()}
               </h1>
             </CardTitle>
-            {!sent && (
+            {!sent && !(configsLoaded && !passwordResetEnabled) && (
               <CardDescription>
                 {m['common.sign.forgot_password_description']()}
               </CardDescription>

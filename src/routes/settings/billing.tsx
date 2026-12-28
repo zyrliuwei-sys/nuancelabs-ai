@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import { tDynamic } from '@/core/i18n/dynamic';
 import { Link } from '@/core/i18n/navigation';
 import { ApiError, apiGet, apiPost, type PageResult } from '@/lib/api-client';
+import { privatePageHead } from '@/lib/seo';
 import { cn } from '@/lib/utils';
 import { m } from '@/paraglide/messages.js';
 import { DataTable, type Column } from '@/components/data-table';
@@ -481,6 +482,7 @@ function DetailRow({
 }
 
 export const Route = createFileRoute('/settings/billing')({
+  head: () => privatePageHead(m['settings.nav.billing']()),
   component: () => (
     <FeatureGate feature="billing">
       <BillingPage />

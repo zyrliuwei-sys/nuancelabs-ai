@@ -19,6 +19,7 @@ import {
   modeNeedsImage,
 } from '@/config/generation-models';
 import { clipOf } from '@/config/showcase';
+import { orList } from '@/lib/or-list';
 import type { ToolPageKind } from '@/lib/tool-page-head';
 import { m } from '@/paraglide/messages.js';
 import { Footer } from '@/blocks/footer';
@@ -132,21 +133,24 @@ function Questions({ name, preset }: { name: string; preset: StudioPreset }) {
     ],
     [
       m['tool_page.cost_q'](),
-      m['tool_page.cost_a']({ count: cheapest.count, model: cheapest.name }),
+      (preset.duration ? m['tool_page.cost_a_length'] : m['tool_page.cost_a'])({
+        count: cheapest.count.toLocaleString('en-US'),
+        model: cheapest.name,
+      }),
     ],
     ...(models.length === 1
       ? ([
           [
-            m['tool_page.sizes_q'](),
+            video ? m['tool_page.sizes_q']() : m['tool_page.sizes_q_image'](),
             video
               ? m['tool_page.sizes_video']({
-                  resolutions: Object.keys(model.credits).join(', '),
-                  durations: model.durations.join(', '),
-                  ratios: model.aspectRatios.join(', '),
+                  resolutions: orList(Object.keys(model.credits)),
+                  durations: orList(model.durations),
+                  ratios: orList(model.aspectRatios),
                 })
               : m['tool_page.sizes_image']({
-                  resolutions: Object.keys(model.credits).join(', '),
-                  ratios: model.aspectRatios.join(', '),
+                  resolutions: orList(Object.keys(model.credits)),
+                  ratios: orList(model.aspectRatios),
                 }),
           ],
         ] as [string, string][])

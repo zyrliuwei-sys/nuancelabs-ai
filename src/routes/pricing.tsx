@@ -112,7 +112,7 @@ function ModelCosts() {
                           ? generationCredits(model, {
                               resolution,
                               duration: model.durations[0],
-                            })
+                            }).toLocaleString('en-US')
                           : '-'}
                       </td>
                     ))}

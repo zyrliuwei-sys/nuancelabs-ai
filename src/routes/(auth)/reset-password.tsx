@@ -21,8 +21,8 @@ import { Field, FieldDescription, FieldGroup } from '@/components/ui/field';
 
 const resetSchema = z
   .object({
-    password: z.string().min(8),
-    confirmPassword: z.string().min(8),
+    password: z.string().min(8, m['common.sign.password_short']()),
+    confirmPassword: z.string(),
   })
   .refine((d) => d.password === d.confirmPassword, {
     path: ['confirmPassword'],

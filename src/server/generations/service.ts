@@ -3,6 +3,7 @@ import { AITaskStatus as ProviderStatus } from '@/core/ai/types';
 import type { AiTask } from '@/config/db/schema';
 import {
   buildModelInput,
+  formatName,
   getGenerationModel,
   modelEndpoint,
   modeNeedsImage,
@@ -20,6 +21,7 @@ import {
 import { getAllConfigs } from '@/modules/config/service';
 import { getBalance } from '@/modules/credits/service';
 import { getStorage } from '@/modules/storage/service';
+import { orList } from '@/lib/or-list';
 
 import {
   beginOutputReview,
@@ -140,7 +142,7 @@ async function resolveSourceImage(
   if (!extension) throw new GenerationError('Upload the image again');
   if (!model.imageFormats.includes(extension))
     throw new GenerationError(
-      `${model.name} accepts ${model.imageFormats.join(', ').toUpperCase()} images`
+      `${model.name} works with ${orList(model.imageFormats.map(formatName))} images`
     );
   return { url: body.imageUrl };
 }

@@ -24,10 +24,10 @@ import {
 
 const signUpSchema = z
   .object({
-    name: z.string().min(1),
+    name: z.string().trim().min(1, m['common.sign.name_placeholder']()),
     email: z.string().email(m['common.sign.email_placeholder']()),
-    password: z.string().min(8),
-    confirmPassword: z.string().min(8),
+    password: z.string().min(8, m['common.sign.password_short']()),
+    confirmPassword: z.string(),
     inviteCode: z.string(),
   })
   .refine((d) => d.password === d.confirmPassword, {

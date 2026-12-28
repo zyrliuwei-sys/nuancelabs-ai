@@ -86,7 +86,7 @@ function SettingsLayout() {
       href: '/settings/tickets',
       label: m['settings.nav.tickets'](),
       icon: LifeBuoy,
-      group: contentGroup,
+      group: m['settings.nav.group_help'](),
       show: features.tickets,
     },
   ].filter((item) => item.show !== false);
@@ -103,7 +103,7 @@ function SettingsLayout() {
   }
 
   const footerNavItems = [
-    { href: '/', label: m['common.systems.home'](), icon: Home, newTab: true },
+    { href: '/', label: m['common.systems.home'](), icon: Home },
   ];
 
   return (
