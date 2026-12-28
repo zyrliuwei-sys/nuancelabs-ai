@@ -31,6 +31,10 @@ function loadPage(slug: string, locale: string): PageModule | null {
   );
 }
 
+/** The date a static page shows as last updated (YYYY-MM-DD). */
+export const staticPageUpdatedAt = (slug: string) =>
+  loadPage(slug, baseLocale)!.meta.updated_at;
+
 type LoaderData = { meta: PageMeta; slug: string; locale: string };
 
 // Shared route options for static MDX pages. Each page gets its own

@@ -59,6 +59,7 @@
   "common.sign.redeem_title": "Enter your invite code",
   "common.sign.redeem_description": "This app is invite-only. Enter a valid invite code to continue.",
   "common.sign.redeem_submit": "Continue",
+  "common.not_found.title": "404 — Page not found",
   "common.not_found.message": "This page doesn’t exist. The link may be old or mistyped.",
   "common.not_found.back_home": "Back to home",
   "common.error.title": "Oops",

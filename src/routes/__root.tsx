@@ -125,12 +125,21 @@ const getAnalyticsConfigs = createServerFn().handler(async () => {
 
 export const Route = createRootRoute({
   loader: () => getAnalyticsConfigs(),
-  head: () => {
+  head: ({ matches }) => {
+    // An unknown URL, or a page whose loader threw notFound().
+    const missing = matches.some(
+      (match) => match.status === 'notFound' || match._notFound
+    );
     return {
       meta: [
         { charSet: 'utf-8' },
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-        { title: envConfigs.app_name },
+        {
+          title: missing
+            ? `${m['common.not_found.title']()} | ${envConfigs.app_name}`
+            : envConfigs.app_name,
+        },
+        ...(missing ? [{ name: 'robots', content: 'noindex' }] : []),
         { name: 'description', content: envConfigs.app_description },
       ],
       links: [

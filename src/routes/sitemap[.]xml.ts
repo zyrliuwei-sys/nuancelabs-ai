@@ -6,27 +6,48 @@ import { serverSiteOrigin } from '@/lib/site-origin';
 import { baseLocale, locales, localizeUrl } from '@/paraglide/runtime.js';
 import { getLocalPosts, mergePosts } from '@/content/posts';
 
-const STATIC_PATHS = [
-  '',
-  '/create',
-  ...Object.values(TAB_PATHS),
-  '/effects',
-  ...EFFECTS.map((effect) => `/effects/${effect.id}`),
-  ...GENERATION_MODELS.map((model) => `/models/${model.id}`),
-  '/prompts',
-  '/how-to-use',
-  '/about',
-  '/pricing',
-  '/brand',
-  '/blog',
-  '/privacy-policy',
-  '/terms-of-service',
-  '/refund-policy',
+import { staticPageUpdatedAt } from './(pages)/-static-page';
+
+/**
+ * When the content of a page last changed (YYYY-MM-DD). Change the date with
+ * the page, and only then: search engines ignore dates that move by themselves.
+ */
+const PAGES: { path: string; lastModified: string }[] = [
+  { path: '', lastModified: '2026-12-28' },
+  { path: '/create', lastModified: '2026-12-28' },
+  ...Object.values(TAB_PATHS).map((path) => ({
+    path,
+    lastModified: '2026-12-28',
+  })),
+  { path: '/effects', lastModified: '2026-12-28' },
+  ...EFFECTS.map((effect) => ({
+    path: `/effects/${effect.id}`,
+    lastModified: '2026-12-28',
+  })),
+  ...GENERATION_MODELS.map((model) => ({
+    path: `/models/${model.id}`,
+    lastModified: '2026-12-28',
+  })),
+  { path: '/prompts', lastModified: '2026-12-28' },
+  { path: '/pricing', lastModified: '2026-12-28' },
+  { path: '/brand', lastModified: '2026-12-28' },
+  // These carry their own date, the one shown on the page.
+  ...[
+    'how-to-use',
+    'about',
+    'privacy-policy',
+    'terms-of-service',
+    'refund-policy',
+  ].map((slug) => ({
+    path: `/${slug}`,
+    lastModified: staticPageUpdatedAt(slug),
+  })),
 ];
 
 type Entry = {
   path: string;
-  lastModified?: string;
+  /** YYYY-MM-DD */
+  lastModified: string;
   changeFrequency: string;
   priority: number;
 };
@@ -49,22 +70,21 @@ function entryXml(e: Entry, origin: string): string {
     `    <loc>${urlFor(e.path, baseLocale, origin)}</loc>`,
     alternates,
     `    <xhtml:link rel="alternate" hreflang="x-default" href="${urlFor(e.path, baseLocale, origin)}"/>`,
-    e.lastModified ? `    <lastmod>${e.lastModified}</lastmod>` : null,
+    `    <lastmod>${e.lastModified}</lastmod>`,
     `    <changefreq>${e.changeFrequency}</changefreq>`,
     `    <priority>${e.priority}</priority>`,
     '  </url>',
-  ]
-    .filter(Boolean)
-    .join('\n');
+  ].join('\n');
 }
 
 export const Route = createFileRoute('/sitemap.xml')({
   server: {
     handlers: {
       GET: async () => {
-        const entries: Entry[] = STATIC_PATHS.map((path) => ({
+        const entries: Entry[] = PAGES.map(({ path, lastModified }) => ({
           path,
-          changeFrequency: path === '/blog' ? 'daily' : 'weekly',
+          lastModified,
+          changeFrequency: 'weekly',
           priority: path === '' ? 1 : 0.8,
         }));
 
@@ -78,6 +98,7 @@ export const Route = createFileRoute('/sitemap.xml')({
           ) {
             entries.push({
               path: '/guest-post',
+              lastModified: '2026-12-28',
               changeFrequency: 'monthly',
               priority: 0.5,
             });
@@ -92,11 +113,17 @@ export const Route = createFileRoute('/sitemap.xml')({
             createdAt: new Date(row.createdAt).toISOString(),
             source: 'db' as const,
           }));
+          const updated = new Map(
+            rows.map((row) => [row.slug, new Date(row.updatedAt).toISOString()])
+          );
           const posts = mergePosts(dbPosts, getLocalPosts(baseLocale));
           for (const post of posts) {
             entries.push({
               path: `/blog/${encodeURIComponent(post.slug)}`,
-              lastModified: post.createdAt,
+              lastModified: (
+                (post.source === 'db' && updated.get(post.slug)) ||
+                post.createdAt
+              ).slice(0, 10),
               changeFrequency: 'monthly',
               priority: 0.6,
             });
@@ -106,7 +133,7 @@ export const Route = createFileRoute('/sitemap.xml')({
           for (const post of getLocalPosts(baseLocale)) {
             entries.push({
               path: `/blog/${encodeURIComponent(post.slug)}`,
-              lastModified: post.createdAt,
+              lastModified: post.createdAt.slice(0, 10),
               changeFrequency: 'monthly',
               priority: 0.6,
             });

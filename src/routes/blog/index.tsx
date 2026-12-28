@@ -22,12 +22,19 @@ export const Route = createFileRoute('/blog/')({
     ]);
     return { locale, posts, guestPostsOpen };
   },
-  head: () =>
-    publicPageHead(
+  head: () => {
+    const head = publicPageHead(
       '/blog',
       `${m['blog.title']()} | ${envConfigs.app_name}`,
       m['blog.description']()
-    ),
+    );
+    // Out of search until there are articles; also left out of the sitemap.
+    // Remove both when the blog opens.
+    return {
+      ...head,
+      meta: [...head.meta, { name: 'robots', content: 'noindex' }],
+    };
+  },
   component: BlogPage,
 });
 
