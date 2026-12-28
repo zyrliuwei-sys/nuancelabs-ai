@@ -40,8 +40,8 @@ async function GET({ request }: { request: Request }) {
       search,
     });
     return respPage(items, total);
-  } catch (error: any) {
-    return respErr(error.message || 'Internal error');
+  } catch {
+    return respErr('Internal error');
   }
 }
 
@@ -85,8 +85,8 @@ async function POST({ request }: { request: Request }) {
       attachments: attachments.length,
     });
     return respData(row);
-  } catch (error: any) {
-    return respErr(error.message || 'Internal error');
+  } catch {
+    return respErr('Internal error');
   }
 }
 

@@ -67,8 +67,7 @@ if (args.length === 0) {
   process.exit(1);
 }
 
-const command = args.join(' ');
-console.log(`▶️  ${command}\n`);
+// Script arguments can include passwords. Never print the command line.
 
 try {
   execFileSync(args[0], args.slice(1), {

@@ -21,7 +21,7 @@ const TOOLS = [
   {
     id: 'still',
     href: '/text-to-image',
-    image: 'bowl',
+    image: 'visor',
     position: 'object-[55%_45%]',
   },
 ];

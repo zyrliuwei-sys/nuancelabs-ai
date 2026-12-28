@@ -45,8 +45,8 @@ async function POST({ request }: { request: Request }) {
       source: 'client',
     });
     return respOk();
-  } catch (error: any) {
-    return respErr(error.message || 'Internal error');
+  } catch {
+    return respErr('Internal error');
   }
 }
 

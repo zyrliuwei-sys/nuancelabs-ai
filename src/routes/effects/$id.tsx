@@ -1,7 +1,8 @@
 import { createFileRoute, notFound } from '@tanstack/react-router';
 
 import { getEffect } from '@/config/effects';
-import { ToolPage, toolPageHead } from '@/blocks/tool-page';
+import { toolPageHead } from '@/lib/tool-page-head';
+import { ToolPage } from '@/blocks/tool-page';
 
 export const Route = createFileRoute('/effects/$id')({
   loader: ({ params }) => {

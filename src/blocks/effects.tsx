@@ -9,13 +9,13 @@ import { SectionHeading } from '@/components/section-heading';
 import { buttonVariants } from '@/components/ui/button';
 
 const PICKS = [
-  { id: 'claymation', position: 'object-center' },
+  { id: 'claymation', position: 'object-[48%_50%]' },
   { id: '3d-zoom', position: 'object-center' },
-  { id: 'old-photo', position: 'object-[42%_50%]' },
-  { id: 'pixel-art', position: 'object-center' },
+  { id: 'old-photo', position: 'object-[52%_50%]' },
+  { id: 'pixel-art', position: 'object-[36%_50%]' },
   { id: 'talking-photo', position: 'object-center' },
-  { id: 'product-video', position: 'object-center' },
-  { id: 'camera-moves', position: 'object-center' },
+  { id: 'product-video', position: 'object-[46%_50%]' },
+  { id: 'camera-moves', position: 'object-[45%_50%]' },
   { id: 'poster-design', position: 'object-center' },
 ];
 

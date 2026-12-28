@@ -19,7 +19,7 @@ export function CopyButton({
       type="button"
       variant="ghost"
       size="icon"
-      className={cn('size-7 shrink-0', className)}
+      className={cn('size-10 shrink-0 lg:size-7', className)}
       aria-label={m['admin.agent.copy']()}
       onClick={async () => {
         try {

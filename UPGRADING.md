@@ -46,6 +46,18 @@ exports, permission codes, and behavior that changes for end users.
 
 ---
 
+## 2026-12-28: Studio safety checks
+
+The studio uses the existing SeeAPI key for text, image and video checks.
+Ensure it has access to `/v1/inferences` and sufficient provider credits.
+No new settings or schema changes are required. A batch checks its prompt
+and reference image once before charging. Each result remains private until
+it passes. Failed checks return the affected generation's credits.
+
+Only results with a recorded pass are served. Sites with older completed
+creations should review those files before upgrading. Existing runs in
+progress enter the output check when the studio next polls them.
+
 ## 2026-11-14: SeeAPI credential settings and portable installer
 
 Admin → Settings → AI now includes SeeAPI (`seeapi_base_url`,

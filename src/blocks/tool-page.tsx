@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 
 import { tDynamic } from '@/core/i18n/dynamic';
 import { Link } from '@/core/i18n/navigation';
-import { envConfigs } from '@/config';
 import {
   effectImage,
   EFFECTS,
@@ -20,7 +19,7 @@ import {
   modeNeedsImage,
 } from '@/config/generation-models';
 import { clipOf } from '@/config/showcase';
-import { publicPageHead } from '@/lib/seo';
+import type { ToolPageKind } from '@/lib/tool-page-head';
 import { m } from '@/paraglide/messages.js';
 import { Footer } from '@/blocks/footer';
 import { Header } from '@/blocks/header';
@@ -29,28 +28,13 @@ import { EffectCard } from '@/components/effect-card';
 import { MovingPicture } from '@/components/moving-picture';
 import { SectionHeading } from '@/components/section-heading';
 
-/** Which texts the page reads: `<kind>.<id>.*` in messages/en.json. */
-type Kind = 'effects' | 'tools' | 'model_pages';
-
-/** Title, description and address for a tool page's head. */
-export function toolPageHead(kind: Kind, id: string, path: string) {
-  const title = `${tDynamic(`${kind}.${id}.title`)} | ${envConfigs.app_name}`;
-  const text = tDynamic(`${kind}.${id}.description`);
-  const description = text.includes(envConfigs.app_name)
-    ? text
-    : m['tool_page.meta_description']({ description: text });
-  return publicPageHead(path, title, description, {
-    image: kind === 'effects' ? effectImage(id) : undefined,
-  });
-}
-
 /** The studio with one thing already set up, and what to know about it. */
 export function ToolPage({
   kind,
   id,
   preset,
 }: {
-  kind: Kind;
+  kind: ToolPageKind;
   id: string;
   preset: StudioPreset;
 }) {
@@ -184,7 +168,7 @@ function Questions({ name, preset }: { name: string; preset: StudioPreset }) {
   );
 }
 
-function More({ kind, id }: { kind: Kind; id: string }) {
+function More({ kind, id }: { kind: ToolPageKind; id: string }) {
   if (kind === 'effects') {
     const group = getEffect(id)?.group;
     const others = EFFECTS.filter((effect) => effect.id !== id);

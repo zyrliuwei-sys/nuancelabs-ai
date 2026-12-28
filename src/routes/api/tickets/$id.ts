@@ -12,16 +12,18 @@ import {
 } from '@/modules/tickets/service';
 import { respData, respErr, respOk } from '@/lib/resp';
 
+class TicketAccessError extends Error {}
+
 async function getOwnedTicket(request: Request, id: string) {
   if (!(await userFeatureEnabled('tickets_enabled'))) {
-    throw new Error('Support tickets are disabled');
+    throw new TicketAccessError('Support tickets are disabled');
   }
   const auth = getAuth();
   const session = await auth.api.getSession({ headers: request.headers });
-  if (!session?.user) throw new Error('Unauthorized');
+  if (!session?.user) throw new TicketAccessError('Unauthorized');
   const row = await getTicketById(id);
   if (!row || row.userId !== session.user.id)
-    throw new Error('Ticket not found');
+    throw new TicketAccessError('Ticket not found');
   return { session, ticket: row };
 }
 
@@ -37,8 +39,10 @@ async function GET({
     const { ticket } = await getOwnedTicket(request, id);
     const messages = await getTicketMessages(id);
     return respData({ ticket, messages });
-  } catch (error: any) {
-    return respErr(error.message || 'Internal error');
+  } catch (error) {
+    return respErr(
+      error instanceof TicketAccessError ? error.message : 'Internal error'
+    );
   }
 }
 
@@ -78,8 +82,10 @@ async function POST({
       sentAt: new Date(),
     });
     return respData(message);
-  } catch (error: any) {
-    return respErr(error.message || 'Internal error');
+  } catch (error) {
+    return respErr(
+      error instanceof TicketAccessError ? error.message : 'Internal error'
+    );
   }
 }
 
@@ -100,8 +106,10 @@ async function PATCH({
 
     await updateTicketStatus(id, 'closed');
     return respOk();
-  } catch (error: any) {
-    return respErr(error.message || 'Internal error');
+  } catch (error) {
+    return respErr(
+      error instanceof TicketAccessError ? error.message : 'Internal error'
+    );
   }
 }
 

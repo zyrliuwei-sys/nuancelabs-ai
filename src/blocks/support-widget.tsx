@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { LifeBuoy, X } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -9,7 +9,6 @@ import { currentPathWithQuery } from '@/lib/redirect';
 import { cn } from '@/lib/utils';
 import { m } from '@/paraglide/messages.js';
 import { useUserFeatures } from '@/hooks/use-user-features';
-import { ImageUploader } from '@/components/image-uploader';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Dialog,
@@ -22,6 +21,10 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+
+const ImageUploader = lazy(async () => ({
+  default: (await import('@/components/image-uploader')).ImageUploader,
+}));
 
 /**
  * Header support button (floating on wide screens) that opens a quick ticket form.
@@ -146,19 +149,23 @@ export function SupportWidget() {
                 </div>
                 <div className="space-y-1.5">
                   <Label>{m['common.support.attachments_label']()}</Label>
-                  <ImageUploader
-                    key={uploaderKey}
-                    allowMultiple
-                    maxImages={9}
-                    onChange={(items) => {
-                      setAttachments(
-                        items
-                          .filter((i) => i.status === 'uploaded' && i.url)
-                          .map((i) => i.url!)
-                      );
-                      setUploading(items.some((i) => i.status === 'uploading'));
-                    }}
-                  />
+                  <Suspense fallback={null}>
+                    <ImageUploader
+                      key={uploaderKey}
+                      allowMultiple
+                      maxImages={9}
+                      onChange={(items) => {
+                        setAttachments(
+                          items
+                            .filter((i) => i.status === 'uploaded' && i.url)
+                            .map((i) => i.url!)
+                        );
+                        setUploading(
+                          items.some((i) => i.status === 'uploading')
+                        );
+                      }}
+                    />
+                  </Suspense>
                 </div>
                 <p className="text-muted-foreground text-xs">
                   {m['common.support.track_hint_prefix']()}{' '}

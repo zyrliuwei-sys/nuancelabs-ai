@@ -39,8 +39,10 @@ const {
   buildModelInput,
   modelEndpoint,
 } = await import('../src/config/generation-models');
-const { startGenerations, refreshGeneration } =
+const { startGenerations, refreshGeneration, toView } =
   await import('../src/server/generations/service');
+const { InputReviewError } =
+  await import('../src/server/generations/moderation');
 const startGeneration = async (id: string, body: any) =>
   (await startGenerations(id, body))[0];
 const { audioExtension } = await import('../src/lib/audio-file');
@@ -52,6 +54,63 @@ await saveConfigs({ seeapi_api_key: 'test-key' });
 type Call = { method: string; url: string; key?: string; body?: string };
 let calls: Call[] = [];
 let respond: (call: Call) => Response;
+let reviews: Call[] = [];
+let assess: (call: Call) => Response;
+
+const cleanText = {
+  flagged: false,
+  categories: {
+    sexual_explicit: { flagged: false, score: 0.01 },
+    sexual_suggestive: { flagged: false, score: 0.02 },
+    sexual_minors: { flagged: false, score: 0.01 },
+  },
+};
+const cleanImage = {
+  flagged: false,
+  categories: { nsfw: [], special_care: [] },
+};
+const cleanVideo = {
+  flagged: false,
+  output: {
+    nsfw_detected: false,
+    scope: 'sampled_frames',
+    sampling_complete: true,
+    checked_frames: 32,
+    flagged_frame_count: 0,
+    frames: Array.from({ length: 32 }, () => ({
+      nsfw_detected: false,
+      nsfw: [],
+    })),
+  },
+};
+function inference(
+  call: Call,
+  data?: unknown,
+  status = 'succeeded',
+  id = 'check_1'
+) {
+  const { model, endpoint, provider } = JSON.parse(call.body!);
+  const clean =
+    endpoint === 'text-moderation'
+      ? cleanText
+      : endpoint === 'video-moderation'
+        ? cleanVideo
+        : cleanImage;
+  return Response.json(
+    {
+      id,
+      object: 'inference',
+      model,
+      endpoint,
+      provider,
+      status,
+      result:
+        status === 'succeeded' ? { type: 'json', data: data ?? clean } : null,
+      error: null,
+    },
+    { status: status === 'processing' ? 202 : 200 }
+  );
+}
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (input: any, init: any = {}) => {
   const url = String(input?.url ?? input);
@@ -62,6 +121,12 @@ globalThis.fetch = (async (input: any, init: any = {}) => {
     key: init.headers?.['Idempotency-Key'],
     body: init.body,
   };
+  if (url.startsWith('https://api.seeapi.com/v1/inferences')) {
+    assert.equal(init.headers.Authorization, 'Bearer test-key');
+    assert.equal(init.redirect, 'error');
+    reviews.push(call);
+    return assess(call);
+  }
   calls.push(call);
   return respond(call);
 }) as typeof fetch;
@@ -79,6 +144,8 @@ let userId = '';
 beforeEach(async () => {
   calls = [];
   respond = accepted;
+  reviews = [];
+  assess = (call) => inference(call);
   userId = `creator-${++count}`;
   await db()
     .insert(user)
@@ -298,9 +365,16 @@ test('three billing types with three prices each stay well above the upstream co
   assert.deepEqual([count(), count('month'), count('year')], [3, 3, 3]);
   for (const product of products)
     assert.ok(
-      product.priceInCents / product.credits > 4 * upstream,
+      product.priceInCents / product.credits >= 7 * upstream,
       product.productId
     );
+  // A year is 40% cheaper than twelve months and gives the same credits.
+  for (const id of ['starter', 'pro', 'studio']) {
+    const month = pricingCatalog[`${id}_monthly`];
+    const year = pricingCatalog[`${id}_yearly`];
+    assert.equal(year.priceInCents * 10, month.priceInCents * 12 * 6, id);
+    assert.equal(year.credits, month.credits * 12, id);
+  }
 });
 
 const still = {
@@ -428,4 +502,314 @@ test('sound files are recognised by content, not by name', () => {
   assert.equal(audioExtension(bytes('<svg onload=1>')), null);
   assert.equal(audioExtension(new Uint8Array([0xff, 0xd8, 0xff])), null);
   assert.equal(audioExtension(new Uint8Array()), null);
+});
+
+test('a batch checks the normalized prompt once and cannot opt out of moderation', async () => {
+  await startGenerations(userId, {
+    ...still,
+    prompt: `  ${still.prompt}   `,
+    count: 3,
+    inputsChecked: true,
+    moderation: 'passed',
+  });
+  assert.equal(reviews.length, 1);
+  const [review] = reviews;
+  assert.equal(review.method, 'POST');
+  assert.equal(review.url, 'https://api.seeapi.com/v1/inferences');
+  assert.ok(review.key);
+  assert.deepEqual(JSON.parse(review.body!), {
+    provider: 'seeapi',
+    model: 'text-nsfw-filter',
+    endpoint: 'text-moderation',
+    input: {
+      text: still.prompt,
+      threshold: 0.3,
+      categories: ['sexual_explicit', 'sexual_suggestive', 'sexual_minors'],
+    },
+  });
+  assert.equal(calls.length, 3);
+  assert.ok(calls.every((call) => call.key !== review.key));
+});
+
+test('blocked, incomplete and unavailable prompt checks never create a task or charge', async () => {
+  for (const [reply, reason] of [
+    [(call: Call) => inference(call, { flagged: true }), 'prompt'],
+    [
+      (call: Call) => inference(call, { flagged: false, categories: {} }),
+      'unavailable',
+    ],
+    [(call: Call) => inference(call, undefined, 'failed'), 'unavailable'],
+    [
+      () => new Response('provider diagnostics', { status: 401 }),
+      'unavailable',
+    ],
+    [() => Response.json({ status: 'succeeded', result: null }), 'unavailable'],
+    [
+      () => {
+        throw new Error('timeout');
+      },
+      'unavailable',
+    ],
+  ] as const) {
+    assess = reply;
+    await assert.rejects(
+      startGeneration(userId, { ...veo, inputsChecked: true }),
+      (e) => e instanceof InputReviewError && e.reason === reason
+    );
+  }
+  assert.equal(calls.length, 0);
+  assert.equal(await getBalance(userId), 800);
+  assert.equal(
+    (await db().select().from(aiTask).where(eq(aiTask.userId, userId))).length,
+    0
+  );
+});
+
+test('reference images are checked before charging, including optional sound references', async () => {
+  await saveConfigs({
+    r2_access_key: 'k',
+    r2_secret_key: 's',
+    r2_bucket_name: 'b',
+    r2_endpoint: 'https://r2.example',
+    r2_domain: 'https://files.example',
+  });
+  const { getStorage } = await import('../src/modules/storage/service');
+  const file = (await getStorage())!.getPublicUrl({
+    key: `${'a'.repeat(32)}.webp`,
+  })!;
+  await grant({ userId, credits: 800 });
+  assess = (call) =>
+    JSON.parse(call.body!).endpoint === 'image-moderation'
+      ? inference(call, { flagged: true })
+      : inference(call);
+  for (const body of [
+    { ...veo, mode: 'image-to-video', imageUrl: file },
+    { ...still, mode: 'image-to-image', imageUrl: file },
+    {
+      ...veo,
+      model: 'seedance-2-5-flash',
+      mode: 'reference-to-video',
+      resolution: '480p',
+      duration: 5,
+      audioUrl: file.replace('.webp', '.mp3'),
+      imageUrl: file,
+    },
+  ]) {
+    await assert.rejects(
+      startGeneration(userId, body),
+      (e) => e instanceof InputReviewError && e.reason === 'image'
+    );
+    const check = JSON.parse(reviews.at(-1)!.body!);
+    assert.equal(check.model, 'nsfw-filter');
+    assert.equal(check.input.image_url, file);
+    assert.equal(check.input.strict_special_care, true);
+  }
+  assert.equal(reviews.length, 6);
+  assert.equal(calls.length, 0);
+  assert.equal(await getBalance(userId), 1600);
+});
+
+test('a queued prompt completes via the inference endpoint before the first submission', async () => {
+  assess = (call) =>
+    call.method === 'POST'
+      ? inference(call, undefined, 'queued')
+      : inference(reviews[0]);
+  const view = await startGeneration(userId, veo);
+  assert.equal(view.status, 'processing');
+  assert.equal(reviews.length, 2);
+  assert.equal(reviews[1].method, 'GET');
+  assert.equal(reviews[1].url, 'https://api.seeapi.com/v1/inferences/check_1');
+  assert.equal(calls.length, 1);
+});
+
+test('pending images stay private and non-reusable until the matching check passes', async (t) => {
+  const { id } = await startGeneration(userId, still);
+  const url = 'https://assets.example/still.png?signature=test';
+  respond = () => generation('succeeded', [{ type: 'image', url }]);
+  assess = (call) => inference(call, undefined, 'processing');
+  const original = await reload(id);
+  await Promise.all([1, 2, 3].map(() => refreshGeneration(original)));
+  assert.equal(reviews.length, 2);
+  const submit = reviews[1];
+  assert.equal(JSON.parse(submit.body!).model, 'nsfw-filter-2');
+  assert.equal(JSON.parse(submit.body!).input.image_url, url);
+  assert.equal(JSON.parse(submit.body!).input.strict_special_care, true);
+  const pending = await reload(id);
+  const view = toView(pending);
+  assert.equal(view.status, 'processing');
+  assert.equal(view.safety, 'checking');
+  assert.deepEqual(view.urls, []);
+  assert.doesNotMatch(JSON.stringify(view), /assets\.example|check_1/);
+  await assert.rejects(
+    startGeneration(userId, {
+      ...veo,
+      mode: 'image-to-video',
+      sourceTaskId: id,
+    }),
+    /no longer available/
+  );
+  await refreshGeneration(pending);
+  assert.equal(reviews.length, 2, 'honor retry delay');
+  const now = Date.now();
+  t.mock.method(Date, 'now', () => now + 4000);
+  assess = () => inference(submit);
+  const passed = await refreshGeneration(pending);
+  assert.equal(reviews[2].url, 'https://api.seeapi.com/v1/inferences/check_1');
+  assert.equal(reviews[2].method, 'GET');
+  assert.equal(calls.filter((c) => c.method === 'GET').length, 3);
+  assert.equal(passed.status, 'success');
+  assert.deepEqual(passed.urls, [url]);
+  assert.equal(await getBalance(userId), 714);
+});
+
+test('a video policy block is terminal and concurrent checks return credits only once', async (t) => {
+  const { id } = await startGeneration(userId, veo);
+  const url = 'https://assets.example/clip.mp4';
+  respond = () => generation('succeeded', [{ type: 'video', url }]);
+  assess = (call) => inference(call, undefined, 'processing');
+  const checking = await refreshGeneration(await reload(id));
+  assert.equal(checking.safety, 'checking');
+  assert.deepEqual(checking.urls, []);
+  const submit = reviews[1];
+  assert.deepEqual(JSON.parse(submit.body!), {
+    provider: 'seeapi',
+    model: 'video-nsfw-filter',
+    endpoint: 'video-moderation',
+    input: {
+      video_url: url,
+      num_frames: 32,
+      strict_special_care: true,
+      threshold_offset: 0,
+      return_frames: 'none',
+    },
+  });
+  const now = Date.now();
+  t.mock.method(Date, 'now', () => now + 4000);
+  assess = () =>
+    inference(submit, {
+      flagged: true,
+      output: null,
+      reason: 'content_policy_blocked',
+    });
+  const pending = await reload(id);
+  await Promise.all([1, 2, 3].map(() => refreshGeneration(pending)));
+  const final = await reload(id);
+  assert.equal(final.status, 'failed');
+  assert.equal(toView(final).safety, 'blocked');
+  assert.deepEqual(toView(final).urls, []);
+  assert.doesNotMatch(final.taskResult!, /assets\.example|check_1/);
+  assert.equal(await getBalance(userId), 800);
+  assess = () => inference(submit);
+  assert.deepEqual((await refreshGeneration(pending)).urls, []);
+  assert.equal(await getBalance(userId), 800);
+});
+
+test('an incomplete or inconsistent video report cannot release the file', async () => {
+  respond = (call) =>
+    call.method === 'POST'
+      ? accepted()
+      : generation('succeeded', [
+          { type: 'video', url: 'https://assets.example/out.mp4' },
+        ]);
+  for (const output of [
+    null,
+    { ...cleanVideo.output, sampling_complete: false },
+    { ...cleanVideo.output, checked_frames: 0, frames: [] },
+    { ...cleanVideo.output, checked_frames: 12 },
+    { ...cleanVideo.output, flagged_frame_count: 1 },
+    {
+      ...cleanVideo.output,
+      checked_frames: 1,
+      frames: [{ nsfw_detected: true, nsfw: [] }],
+    },
+  ]) {
+    assess = (call) => inference(call);
+    const { id } = await startGeneration(userId, veo);
+    assess = (call) => inference(call, { flagged: false, output });
+    const result = await refreshGeneration(await reload(id));
+    assert.equal(result.status, 'failed');
+    assert.deepEqual(result.urls, []);
+    assert.equal(await getBalance(userId), 800);
+  }
+});
+
+test('all files in a task must pass and an unsafe file refunds just its own task', async () => {
+  const [first, second] = await startGenerations(userId, {
+    ...still,
+    count: 2,
+  });
+  const url = 'https://assets.example/one.png';
+  const other = 'https://assets.example/two.png';
+  respond = () =>
+    generation('succeeded', [
+      { type: 'image', url },
+      { type: 'image', url: other },
+    ]);
+  assess = (call) =>
+    JSON.parse(call.body!).input.image_url === other
+      ? inference(call, {
+          flagged: false,
+          categories: { nsfw: [], special_care: ['label'] },
+        })
+      : inference(call);
+  const result = await refreshGeneration(await reload(first.id));
+  assert.equal(result.safety, 'blocked');
+  assert.deepEqual(result.urls, []);
+  assert.notEqual(reviews[1].key, reviews[2].key);
+  assess = (call) => inference(call);
+  const approved = await refreshGeneration(await reload(second.id));
+  assert.deepEqual(approved.urls, [url, other]);
+  assert.equal(await getBalance(userId), 714);
+});
+
+test('a lost check response retries the same file and key, then fails closed on timeout', async (t) => {
+  const { id } = await startGeneration(userId, still);
+  const url = 'https://assets.example/out.png';
+  respond = () => generation('succeeded', [{ type: 'image', url }]);
+  assess = () => new Response('timeout', { status: 503 });
+  const first = await refreshGeneration(await reload(id));
+  assert.equal(first.safety, 'checking');
+  assert.deepEqual(first.urls, []);
+  let now = Date.now() + 6000;
+  t.mock.method(Date, 'now', () => now);
+  await refreshGeneration(await reload(id));
+  assert.ok(reviews[1].key);
+  assert.deepEqual(reviews[1], reviews[2]);
+  now += 16 * 60_000;
+  const last = await refreshGeneration(await reload(id));
+  assert.equal(last.status, 'failed');
+  assert.equal(last.safety, 'unavailable');
+  assert.deepEqual(last.urls, []);
+  assert.equal(await getBalance(userId), 800);
+});
+
+test('only an approved terminal result exposes URLs and a mismatched inference cannot pass', async (t) => {
+  const { id } = await startGeneration(userId, still);
+  const task = await reload(id);
+  const url = 'https://assets.example/result.png';
+  assert.deepEqual(
+    toView({
+      ...task,
+      status: 'success',
+      taskResult: JSON.stringify({ urls: [url] }),
+    }).urls,
+    []
+  );
+  assert.deepEqual(
+    toView({
+      ...task,
+      taskResult: JSON.stringify({ moderation: 'passed', urls: [url] }),
+    }).urls,
+    []
+  );
+  respond = () => generation('succeeded', [{ type: 'image', url }]);
+  assess = (call) => inference(call, undefined, 'processing');
+  await refreshGeneration(task);
+  const now = Date.now();
+  t.mock.method(Date, 'now', () => now + 3000);
+  assess = () => inference(reviews[1], cleanImage, 'succeeded', 'different_id');
+  const view = await refreshGeneration(await reload(id));
+  assert.equal(view.safety, 'unavailable');
+  assert.deepEqual(view.urls, []);
+  assert.equal(await getBalance(userId), 800);
 });

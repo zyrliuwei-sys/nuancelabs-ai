@@ -28,10 +28,10 @@ export function Steps() {
         </ol>
       </div>
       <MovingPicture
-        src={sceneImage('lab')}
-        clip={clipOf(sceneImage('lab'))}
-        alt={m['landing.scenes.lab']()}
-        className="h-[clamp(16rem,40vw,36.25rem)] w-full object-cover object-[30%_50%]"
+        src={sceneImage('road')}
+        clip={clipOf(sceneImage('road'))}
+        alt={m['landing.scenes.road']()}
+        className="h-[clamp(16rem,40vw,36.25rem)] w-full object-cover object-[45%_60%]"
       />
     </section>
   );

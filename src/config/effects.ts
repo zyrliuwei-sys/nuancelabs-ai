@@ -1,5 +1,4 @@
 import type { GenerationMode } from '@/config/generation-models';
-import { sceneImage } from '@/config/showcase';
 
 /** The four things the studio can make, in the order of its tabs. */
 export const STUDIO_TABS = [
@@ -29,8 +28,8 @@ export type EffectGroup = (typeof EFFECT_GROUPS)[number];
 /**
  * Ready-made starting points: a studio tab, settings and a prompt that shows
  * what the effect needs. They run on the same models as everything else.
- * Texts: `effects.<id>.*` in messages/en.json. Pictures: public/imgs/effects, or a
- * scene.
+ * Texts: `effects.<id>.*` in messages/en.json. Pictures: public/imgs/effects and
+ * public/clips/effects.
  */
 export interface Effect extends StudioPreset {
   id: string;
@@ -109,24 +108,27 @@ export const EFFECTS: Effect[] = [
 
 export const getEffect = (id: string) =>
   EFFECTS.find((effect) => effect.id === id);
-/** Effects shown with a frame from one of the site's clips. */
-const EFFECT_SCENES: Record<string, string> = {
-  '3d-zoom': 'lab',
-  claymation: 'claybear',
-  'pixel-art': 'arcade',
-  'old-photo': 'oldphoto',
-  'camera-moves': 'whale',
-  'time-lapse': 'city',
-  'talking-photo': 'speaker',
-  'short-film': 'wanderer',
-  'product-video': 'drive',
-  'vertical-hook': 'skydragon',
-  'poster-design': 'poster',
-};
-export const effectImage = (id: string) =>
-  EFFECT_SCENES[id]
-    ? sceneImage(EFFECT_SCENES[id])
-    : `/imgs/effects/${id}.webp`;
+/** The still of an effect. Its clip, if any: `clipOf` in config/showcase. */
+export const effectImage = (id: string) => `/imgs/effects/${id}.webp`;
+
+/** The studio wall opens with the most striking pictures, looks mixed. */
+const WALL = [
+  'short-film',
+  'camera-moves',
+  'wedding-portrait',
+  'pixel-art',
+  '3d-zoom',
+  'claymation',
+  'time-lapse',
+  'product-video',
+  'pencil-sketch',
+];
+export const WALL_EFFECTS = [
+  ...EFFECTS.filter(({ id }) => WALL.includes(id)).sort(
+    (a, b) => WALL.indexOf(a.id) - WALL.indexOf(b.id)
+  ),
+  ...EFFECTS.filter(({ id }) => !WALL.includes(id)),
+];
 
 /** Path of the page about one studio tab. */
 export const TAB_PATHS: Record<StudioTab, string> = {

@@ -67,6 +67,32 @@ export default defineConfig({
       buildId.trim().slice(0, 191)
     ),
   },
+  // Public blocks look up messages by key. Keep that shared catalogue in
+  // one cacheable chunk instead of dozens of tiny module requests.
+  environments: {
+    client: {
+      build: {
+        rolldownOptions: {
+          output: {
+            codeSplitting: {
+              groups: [
+                {
+                  name: 'router',
+                  test: /[\\/]node_modules[\\/]@tanstack[\\/](?:react-router|router-core|react-store|store)[\\/]/,
+                  includeDependenciesRecursively: false,
+                },
+                {
+                  name: 'messages',
+                  test: /[\\/]src[\\/]paraglide[\\/]messages[\\/]/,
+                  includeDependenciesRecursively: false,
+                },
+              ],
+            },
+          },
+        },
+      },
+    },
+  },
   server: {
     port: 3000,
     // Cloud sandboxes (ShipAny Code / e2b) proxy the dev server through a

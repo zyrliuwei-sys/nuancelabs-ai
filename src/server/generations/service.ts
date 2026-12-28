@@ -21,6 +21,13 @@ import { getAllConfigs } from '@/modules/config/service';
 import { getBalance } from '@/modules/credits/service';
 import { getStorage } from '@/modules/storage/service';
 
+import {
+  beginOutputReview,
+  InputReviewError,
+  reviewInputs,
+  reviewOutputs,
+} from './moderation';
+
 /** Runs in progress per user. Bounds spend and upstream load. */
 export const MAX_OPEN_TASKS = 8;
 /**
@@ -42,6 +49,7 @@ export interface GenerationView {
   modelName: string;
   prompt: string;
   status: string;
+  safety?: 'checking' | 'blocked' | 'unavailable';
   credits: number;
   aspectRatio: string;
   resolution: string;
@@ -68,12 +76,22 @@ const parseJson = (value: string | null | undefined): any => {
   }
 };
 
-const taskOptions = (task: AiTask): GenerationOptions =>
+const taskOptions = (
+  task: AiTask
+): GenerationOptions & { inputsChecked?: boolean } =>
   parseJson(task.options as string | null);
 
 export function toView(task: AiTask): GenerationView {
   const options = taskOptions(task);
-  const urls = parseJson(task.taskResult as string | null).urls;
+  const result = parseJson(task.taskResult);
+  const approved =
+    task.status === AITaskStatus.SUCCESS && result?.moderation === 'passed';
+  const safety =
+    task.status === AITaskStatus.PROCESSING && result?.review
+      ? 'checking'
+      : result?.moderation === 'blocked' || result?.moderation === 'unavailable'
+        ? result.moderation
+        : undefined;
   return {
     id: task.id,
     mediaType: task.mediaType,
@@ -82,12 +100,13 @@ export function toView(task: AiTask): GenerationView {
     modelName: getGenerationModel(task.model)?.name ?? task.model,
     prompt: task.prompt,
     status: task.status,
+    safety,
     credits: task.costCredits,
     aspectRatio: options.aspectRatio ?? '16:9',
     resolution: options.resolution ?? '',
     duration: options.duration ?? null,
     audio: options.audio ?? null,
-    urls: Array.isArray(urls) ? urls : [],
+    urls: approved && Array.isArray(result.urls) ? result.urls : [],
     createdAt: new Date(task.createdAt).toISOString(),
   };
 }
@@ -101,15 +120,18 @@ async function resolveSourceImage(
   userId: string,
   body: any,
   model: GenerationModel
-): Promise<string> {
+): Promise<{ url: string; resolution?: string }> {
   if (typeof body?.sourceTaskId === 'string' && body.sourceTaskId) {
     const source = await findTask(body.sourceTaskId);
-    const url =
-      source?.userId === userId && source.mediaType === 'image'
-        ? toView(source).urls[0]
+    const view =
+      source?.userId === userId &&
+      !source.deletedAt &&
+      source.mediaType === 'image'
+        ? toView(source)
         : undefined;
-    if (!url) throw new GenerationError('That image is no longer available');
-    return url;
+    if (!view?.urls[0])
+      throw new GenerationError('That image is no longer available');
+    return { url: view.urls[0], resolution: view.resolution };
   }
 
   if (typeof body?.imageUrl !== 'string' || !body.imageUrl)
@@ -120,7 +142,7 @@ async function resolveSourceImage(
     throw new GenerationError(
       `${model.name} accepts ${model.imageFormats.join(', ').toUpperCase()} images`
     );
-  return body.imageUrl;
+  return { url: body.imageUrl };
 }
 
 /** The sound must be a file this site stored, for the same reason. */
@@ -158,23 +180,34 @@ export async function startGenerations(
   const { model, prompt, options, credits, count } = parsed;
 
   // Before charging: nothing can run without a provider key.
-  if (!(await getProvider()))
-    throw new GenerationError('Generation is not available yet');
+  const provider = await getProvider();
+  if (!provider) throw new GenerationError('Generation is not available yet');
   const byReference = options.mode === 'reference-to-video';
   if (byReference) options.audioUrl = await resolveSourceAudio(body);
+  let sourceResolution: string | undefined;
   if (
     modeNeedsImage(options.mode) ||
     (byReference && (body.imageUrl || body.sourceTaskId))
-  )
-    options.imageUrl = await resolveSourceImage(userId, body, model);
-  if ((await countTasks({ userId, open: true })) + count > MAX_OPEN_TASKS)
-    throw new GenerationError(
-      `You can run ${MAX_OPEN_TASKS} generations at a time. Wait for one to finish.`
-    );
+  ) {
+    const source = await resolveSourceImage(userId, body, model);
+    options.imageUrl = source.url;
+    sourceResolution = source.resolution;
+  }
+  const checkCapacity = async () => {
+    if ((await countTasks({ userId, open: true })) + count > MAX_OPEN_TASKS)
+      throw new GenerationError(
+        `You can run ${MAX_OPEN_TASKS} generations at a time. Wait for one to finish.`
+      );
+  };
+  await checkCapacity();
   // All or nothing for the usual case. Each charge below is still guarded, so
   // a concurrent request can only make this start fewer, never overdraw.
-  if (count > 1 && (await getBalance(userId)) < credits * count)
+  if ((await getBalance(userId)) < credits * count)
     throw new GenerationError('Insufficient credits');
+
+  await reviewInputs(provider, prompt, options.imageUrl, sourceResolution);
+  // Other runs may have filled the user's slots while a reference was checked.
+  await checkCapacity();
 
   const tasks: AiTask[] = [];
   for (let i = 0; i < count; i++) {
@@ -187,7 +220,7 @@ export async function startGenerations(
           model: model.id,
           prompt,
           costCredits: credits,
-          options,
+          options: { ...options, inputsChecked: true },
         })
       );
     } catch (error: any) {
@@ -202,9 +235,9 @@ export async function startGenerations(
     tasks.map(async (task) => {
       try {
         return toView(await advance(task));
-      } catch (error) {
+      } catch {
         // The task is saved; the next poll moves it forward.
-        console.error('generation submit failed:', task.id, error);
+        console.error('generation submit failed:', task.id);
         return toView(task);
       }
     })
@@ -221,6 +254,10 @@ export async function refreshGeneration(task: AiTask): Promise<GenerationView> {
 
 async function advance(task: AiTask): Promise<AiTask> {
   const provider = await getProvider();
+  if (task.taskResult !== null) {
+    await reviewOutputs(task, provider, parseJson(task.taskResult)?.review);
+    return (await findTask(task.id)) ?? task;
+  }
   if (!provider) return task;
 
   try {
@@ -231,15 +268,23 @@ async function advance(task: AiTask): Promise<AiTask> {
         ...(task.mediaType === 'video'
           ? (result.taskInfo?.videos ?? []).map((video) => video.videoUrl)
           : (result.taskInfo?.images ?? []).map((image) => image.imageUrl)),
-      ].filter(Boolean);
+      ].filter((url): url is string => !!url);
       // Finished without a file is a failure too: refund it.
       const ok =
         result.taskStatus === ProviderStatus.SUCCESS && urls.length > 0;
-      await updateTask({
-        taskId: task.id,
-        status: ok ? AITaskStatus.SUCCESS : AITaskStatus.FAILED,
-        taskResult: ok ? { urls } : undefined,
-      });
+      if (ok)
+        await beginOutputReview(
+          task,
+          provider,
+          urls,
+          taskOptions(task).resolution
+        );
+      else
+        await updateTask({
+          taskId: task.id,
+          status: AITaskStatus.FAILED,
+          expectedTaskResult: null,
+        });
     } else {
       const model = getGenerationModel(task.model);
       const age = Date.now() - new Date(task.createdAt).getTime();
@@ -247,6 +292,9 @@ async function advance(task: AiTask): Promise<AiTask> {
         await updateTask({ taskId: task.id, status: AITaskStatus.FAILED });
       } else {
         const options = taskOptions(task);
+        // Pending runs created before input checks were enabled also need a pass.
+        if (options.inputsChecked !== true)
+          await reviewInputs(provider, task.prompt, options.imageUrl);
         const { taskId } = await provider.generate({
           params: {
             mediaType: task.mediaType as any,
@@ -267,8 +315,23 @@ async function advance(task: AiTask): Promise<AiTask> {
       }
     }
   } catch (error) {
+    if (error instanceof InputReviewError) {
+      await updateTask({
+        taskId: task.id,
+        status: AITaskStatus.FAILED,
+        expectedTaskResult: null,
+        taskResult: {
+          moderation:
+            error.reason === 'unavailable' ? 'unavailable' : 'blocked',
+        },
+      });
+      return (await findTask(task.id)) ?? task;
+    }
     if (!(error instanceof SeeApiError)) throw error;
-    console.error('generation provider error:', task.id, error.message);
+    console.error('Generation provider error', {
+      taskId: task.id,
+      retryable: error.retryable,
+    });
     // Unknown outcome: keep the task, the next poll retries it. A failed
     // lookup says nothing about the run itself, so it never fails the task.
     if (error.retryable || task.taskId) return task;

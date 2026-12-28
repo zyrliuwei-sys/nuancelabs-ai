@@ -37,8 +37,8 @@ async function GET({ request }: { request: Request }) {
       authorized: plan === 'trial' || plan === 'member',
       needsInvite,
     });
-  } catch (error: any) {
-    return respErr(error.message || 'Internal error');
+  } catch {
+    return respErr('Internal error');
   }
 }
 

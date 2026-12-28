@@ -74,8 +74,8 @@ async function PATCH({ request }: { request: Request }) {
       email: updated.email,
       image: updated.image,
     });
-  } catch (error: any) {
-    return respErr(error.message || 'Internal error');
+  } catch {
+    return respErr('Internal error');
   }
 }
 

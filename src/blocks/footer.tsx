@@ -37,7 +37,6 @@ export function Footer() {
       links: [
         { label: m['landing.footer.guide'](), href: '/how-to-use' },
         { label: m['landing.nav.prompts'](), href: '/prompts' },
-        { label: m['landing.footer.blog'](), href: '/blog' },
         { label: m['landing.footer.about'](), href: '/about' },
         { label: m['landing.footer.brand'](), href: '/brand' },
         { label: m['landing.footer.account'](), href: '/settings' },

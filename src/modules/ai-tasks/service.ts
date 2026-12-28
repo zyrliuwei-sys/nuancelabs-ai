@@ -99,8 +99,11 @@ export async function updateTask(params: {
   /** The provider's own task id, once it has accepted the job. */
   providerTaskId?: string;
   taskResult?: any;
+  /** A stale poll must not overwrite a newer step of an open task. */
+  expectedTaskResult?: string | null;
 }): Promise<boolean> {
-  const { taskId, status, providerTaskId, taskResult } = params;
+  const { taskId, status, providerTaskId, taskResult, expectedTaskResult } =
+    params;
   const task = await findTask(taskId);
   if (!task) throw new Error('Task not found');
 
@@ -116,8 +119,15 @@ export async function updateTask(params: {
         table: aiTask,
         column: 'userId',
         where: eq(aiTask.id, taskId),
-        require: inArray(aiTask.status, OPEN_STATUSES),
-        message: 'Task already finished',
+        require: and(
+          inArray(aiTask.status, OPEN_STATUSES),
+          expectedTaskResult === undefined
+            ? undefined
+            : expectedTaskResult === null
+              ? isNull(aiTask.taskResult)
+              : eq(aiTask.taskResult, expectedTaskResult)
+        )!,
+        message: 'Task already advanced or finished',
       }),
       q
         .update(aiTask)

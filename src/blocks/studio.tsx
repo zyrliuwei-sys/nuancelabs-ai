@@ -700,11 +700,13 @@ export function Studio({
               {createMutation.isPending && (
                 <Loader2 className="mr-2 size-5 animate-spin" />
               )}
-              {signedIn || sessionPending
-                ? versions > 1
-                  ? m['studio.generate_images']({ count: versions })
-                  : tDynamic(`studio.generate_${type}`)
-                : m['studio.sign_in']()}
+              {createMutation.isPending
+                ? m['studio.checking_inputs']()
+                : signedIn || sessionPending
+                  ? versions > 1
+                    ? m['studio.generate_images']({ count: versions })
+                    : tDynamic(`studio.generate_${type}`)
+                  : m['studio.sign_in']()}
             </button>
           )}
           <p className="text-muted-foreground mt-2.5 flex justify-between gap-4">

@@ -377,7 +377,12 @@ function UsersPage() {
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <Button variant="ghost" size="icon" className="size-7">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-10 lg:size-7"
+                aria-label={m['admin.users.actions_col']()}
+              >
                 <MoreHorizontal className="size-4" />
               </Button>
             }

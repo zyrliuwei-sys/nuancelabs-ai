@@ -33,7 +33,8 @@ WORKDIR /app
 ENV NODE_ENV=production
 
 COPY . .
-RUN pnpm build
+# Optional build-time settings, never copied into a layer or sent in the context.
+RUN --mount=type=secret,id=env_production,target=/app/.env.production pnpm build
 
 # Production image — run the nitro server output
 FROM base AS runner

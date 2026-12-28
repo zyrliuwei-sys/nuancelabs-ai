@@ -28,6 +28,36 @@ type Actions = {
   onReuse: (item: Generation) => void;
 };
 
+function creationStatus(item: Generation) {
+  if (item.safety === 'checking')
+    return {
+      statusTitle: m['studio.checking_result'](),
+      statusHint: m['studio.checking_result_hint'](),
+    };
+  if (item.safety === 'blocked' || item.safety === 'unavailable')
+    return {
+      statusTitle:
+        item.safety === 'blocked'
+          ? m['studio.result_blocked']()
+          : m['studio.result_unavailable'](),
+      statusHint: m['studio.check_refund']({ credits: item.credits }),
+    };
+  if (isOpen(item))
+    return {
+      statusTitle: m['studio.working'](),
+      statusHint:
+        item.mediaType === 'video'
+          ? m['studio.working_video_hint']()
+          : m['studio.working_image_hint'](),
+    };
+  if (item.status === 'success')
+    return item.urls[0] ? {} : { statusTitle: m['studio.file_unavailable']() };
+  return {
+    statusTitle: m['studio.failed'](),
+    statusHint: m['studio.failed_hint']({ credits: item.credits }),
+  };
+}
+
 function Creation({
   item: initial,
   onAnimate,
@@ -37,8 +67,8 @@ function Creation({
 }: Actions & { item: Generation; onDelete: (item: Generation) => void }) {
   const item = useLiveGeneration(initial);
   const open = isOpen(item);
-  const ready = item.status === 'success';
   const url = item.urls[0];
+  const ready = item.status === 'success' && !!url;
 
   return (
     <GenerationCard
@@ -56,14 +86,7 @@ function Creation({
         .filter(Boolean)
         .join(', ')}
       status={open ? 'working' : ready ? 'ready' : 'failed'}
-      statusTitle={open ? m['studio.working']() : m['studio.failed']()}
-      statusHint={
-        open
-          ? item.mediaType === 'video'
-            ? m['studio.working_video_hint']()
-            : m['studio.working_image_hint']()
-          : m['studio.failed_hint']({ credits: item.credits })
-      }
+      {...creationStatus(item)}
       actions={
         <>
           {ready && item.mediaType === 'image' && (

@@ -50,3 +50,27 @@ test('the footer renders the configured product copy without vendor badges or li
   assert.match(html, /Example App/);
   assert.doesNotMatch(html, /ship\s?any|Built with/i);
 });
+
+test('studio, marketing and article copy avoid adult-content terminology', async () => {
+  const terms =
+    /\b(?:nsfw|porn\w*|sex(?:y|ual|ually|ualized)?|erotic\w*|nudes?|nudity|naked|undress\w*|hentai|fetish\w*|onlyfans|topless|lingerie|adult[ -]content|x-rated|uncensored)\b/i;
+  const messages = JSON.parse(
+    await readFile(new URL('../messages/en.json', import.meta.url), 'utf8')
+  );
+  for (const [key, value] of Object.entries(messages)) {
+    assert.doesNotMatch(String(value), terms, key);
+  }
+  for (const folder of ['pages', 'posts']) {
+    const path = new URL(`../src/content/${folder}/`, import.meta.url);
+    for (const file of await readdir(path)) {
+      if (!file.endsWith('.en.mdx')) continue;
+      const body = await readFile(new URL(file, path), 'utf8');
+      // The acceptable-use section names the conduct it prohibits.
+      const copy =
+        file === 'terms-of-service.en.mdx'
+          ? body.replace(/^## Acceptable use$[\s\S]*?(?=^## )/m, '')
+          : body;
+      assert.doesNotMatch(copy, terms, file);
+    }
+  }
+});

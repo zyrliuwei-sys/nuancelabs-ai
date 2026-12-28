@@ -16,6 +16,7 @@ export interface Generation {
   modelName: string;
   prompt: string;
   status: 'pending' | 'processing' | 'success' | 'failed' | 'canceled';
+  safety?: 'checking' | 'blocked' | 'unavailable';
   credits: number;
   aspectRatio: string;
   resolution: string;

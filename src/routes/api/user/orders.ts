@@ -107,8 +107,8 @@ async function GET({ request }: { request: Request }) {
     );
 
     return respPage(items, totalResult.count);
-  } catch (error: any) {
-    return respErr(error.message || 'Internal error');
+  } catch {
+    return respErr('Internal error');
   }
 }
 

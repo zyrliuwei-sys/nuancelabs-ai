@@ -18,6 +18,11 @@ async function ownTask(request: Request, id: string) {
 }
 
 async function GET({ request, params }: Args) {
+  const limited = enforceMinIntervalRateLimit(request, {
+    intervalMs: 250,
+    keyPrefix: 'generation-refresh',
+  });
+  if (limited) return limited;
   try {
     const own = await ownTask(request, params.id);
     if ('error' in own) return respErr(own.error!);
@@ -31,8 +36,8 @@ async function GET({ request, params }: Args) {
     return respData(
       recent ? toView(own.task) : await refreshGeneration(own.task)
     );
-  } catch (error) {
-    console.error('get generation failed:', error);
+  } catch {
+    console.error('Could not check generation');
     return respErr('Could not check this generation');
   }
 }

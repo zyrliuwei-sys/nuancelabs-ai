@@ -3,9 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { envConfigs } from '@/config';
 import { jsonLd, publicPageHead } from '@/lib/seo';
 import { m } from '@/paraglide/messages.js';
-import { getLocale } from '@/paraglide/runtime.js';
 import { About } from '@/blocks/about';
-import { Blog } from '@/blocks/blog';
 import { CTA } from '@/blocks/cta';
 import { Effects } from '@/blocks/effects';
 import { FAQ, faqItems } from '@/blocks/faq';
@@ -18,11 +16,8 @@ import { Pricing } from '@/blocks/pricing';
 import { PromptGuide } from '@/blocks/prompt-guide';
 import { Steps } from '@/blocks/steps';
 import { Uses } from '@/blocks/uses';
-import { getBlogPostsFn } from '@/content/posts/server';
 
 function HomePage() {
-  const { posts } = Route.useLoaderData();
-
   return (
     <div className="bg-background text-foreground flex min-h-screen flex-col">
       <Header overlay support />
@@ -37,7 +32,6 @@ function HomePage() {
         <Uses />
         <Pricing />
         <FAQ />
-        <Blog posts={posts} />
         <CTA />
       </main>
       <Footer />
@@ -46,11 +40,6 @@ function HomePage() {
 }
 
 export const Route = createFileRoute('/')({
-  loader: async () => {
-    const locale = getLocale();
-    const posts = await getBlogPostsFn({ data: { locale, limit: 3 } });
-    return { locale, posts };
-  },
   head: () => {
     const app = envConfigs.app_name;
     const title = m['landing.meta.title']();

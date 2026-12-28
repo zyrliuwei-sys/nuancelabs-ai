@@ -27,7 +27,8 @@ const AUTH_PATH_RE =
 export function safeInternalPath(
   input: string | null | undefined
 ): string | null {
-  if (!input) return null;
+  if (!input || input.trim() !== input || /[\\\x00-\x1f\x7f]/.test(input))
+    return null;
 
   let path = input;
   if (!path.startsWith('/') || path.startsWith('//')) {
@@ -44,7 +45,18 @@ export function safeInternalPath(
 
   // Legacy callback URLs must also canonicalize during client navigation.
   path = path.replace(/^[^?#]*/, (pathname) => englishPathname(pathname));
-  return AUTH_PATH_RE.test(path) ? null : path;
+  // Resolving dot segments can turn a seemingly local URL into a path
+  // beginning with two slashes. Check the final pathname before navigation.
+  const normalized = new URL(path, 'https://internal.invalid');
+  const pathname = englishPathname(normalized.pathname);
+  if (
+    normalized.origin !== 'https://internal.invalid' ||
+    !pathname.startsWith('/') ||
+    pathname.startsWith('//') ||
+    AUTH_PATH_RE.test(pathname)
+  )
+    return null;
+  return pathname + normalized.search + normalized.hash;
 }
 
 // Schemes that execute or embed rather than hand off to an installed app.

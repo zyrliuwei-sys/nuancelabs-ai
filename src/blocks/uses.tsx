@@ -5,8 +5,8 @@ import { MovingPicture } from '@/components/moving-picture';
 import { SectionHeading } from '@/components/section-heading';
 
 const USES = [
-  { id: 'product', image: 'drive', position: 'object-[50%_50%]' },
-  { id: 'social', image: 'skydragon', position: 'object-center' },
+  { id: 'product', image: 'drive', position: 'object-[36%_50%]' },
+  { id: 'social', image: 'rooftop', position: 'object-[58%_50%]' },
   { id: 'story', image: 'dragon', position: 'object-[45%_50%]' },
   { id: 'background', image: 'train', position: 'object-[40%_50%]' },
 ];

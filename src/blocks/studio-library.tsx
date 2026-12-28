@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { tDynamic } from '@/core/i18n/dynamic';
 import { Link } from '@/core/i18n/navigation';
-import { effectImage, EFFECTS, type StudioPreset } from '@/config/effects';
+import { effectImage, WALL_EFFECTS, type StudioPreset } from '@/config/effects';
 import {
   GALLERY_PROMPTS,
   PROMPT_CATEGORIES,
@@ -31,7 +31,7 @@ export function EffectPicker({
       </p>
       {/* The first effect takes two rows and two columns of the wall. */}
       <div className="grid grid-cols-2 gap-x-3 gap-y-5.5 sm:grid-cols-3 xl:grid-cols-4">
-        {EFFECTS.slice(0, limit).map((effect) => (
+        {WALL_EFFECTS.slice(0, limit).map((effect) => (
           <button
             key={effect.id}
             type="button"

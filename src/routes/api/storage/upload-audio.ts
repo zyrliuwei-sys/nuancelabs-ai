@@ -6,8 +6,9 @@ import { audioExtension, MAX_AUDIO_BYTES } from '@/lib/audio-file';
 import { md5 } from '@/lib/hash';
 import { enforceMinIntervalRateLimit } from '@/lib/rate-limit';
 import { respData, respErr } from '@/lib/resp';
+import { readUploadFiles } from '@/lib/upload-validation';
 
-const TOO_LARGE = 'Sound files can be up to 10 MB';
+const TOO_LARGE = 'Upload one MP3 or WAV file up to 10 MB';
 
 // One MP3 or WAV per request. The type comes from the file's own bytes, never
 // from the name or MIME type the client sent.
@@ -27,12 +28,9 @@ async function POST({ request }: { request: Request }) {
     });
     if (userLimited) return userLimited;
 
-    const declared = Number(request.headers.get('content-length') || 0);
-    if (declared > MAX_AUDIO_BYTES + 64 * 1024) return respErr(TOO_LARGE);
-    const file = (await request.formData()).get('file');
-    if (!(file instanceof File)) return respErr('No file provided');
-    if (file.size > MAX_AUDIO_BYTES) return respErr(TOO_LARGE);
-
+    const files = await readUploadFiles(request, 'file', 1, MAX_AUDIO_BYTES);
+    if (!files) return respErr(TOO_LARGE);
+    const [file] = files;
     const body = new Uint8Array(await file.arrayBuffer());
     const extension = audioExtension(body);
     if (!extension) return respErr('Use an MP3 or WAV file');
@@ -50,8 +48,7 @@ async function POST({ request }: { request: Request }) {
     });
     if (!result.success || !result.url) return respErr('Upload failed');
     return respData({ url: result.url });
-  } catch (error) {
-    console.error('upload audio failed:', error);
+  } catch {
     return respErr('Upload failed');
   }
 }

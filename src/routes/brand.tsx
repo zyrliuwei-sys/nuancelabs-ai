@@ -95,14 +95,14 @@ function BrandPage() {
 
         <Section title={m['brand.color_title']()} text={m['brand.color']()}>
           <ul className="grid grid-cols-3 overflow-hidden rounded-xl sm:grid-cols-6">
-            {TONES.map(({ token, hex }, index) => (
+            {TONES.map(({ cssVariable, hex }, index) => (
               <li
-                key={token}
+                key={cssVariable}
                 className={cn(
                   'flex h-40 items-end p-4 text-sm font-medium sm:h-72',
                   index < 4 ? 'text-tone-6' : 'text-white'
                 )}
-                style={{ background: `var(${token})` }}
+                style={{ background: `var(${cssVariable})` }}
               >
                 {hex}
               </li>

@@ -8,13 +8,24 @@ build
 src/routeTree.gen.ts
 src/paraglide
 
-# env files — .env.production is created by CI and needed at build time
-# so Vite can inline VITE_* into the client bundle.
+# Environment files are mounted separately as BuildKit secrets.
 .env
-.env.local
-.env.development
-!.env.example
-!.env.production
+.env.*
+**/.env
+**/.env.*
+.dev.vars*
+**/.dev.vars*
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx
+**/*.db
+**/*.db-*
+**/*.sqlite*
+**/*.log
+**/.npmrc
+public/uploads
+src/config/db/schema.ts
 
 # local database
 data

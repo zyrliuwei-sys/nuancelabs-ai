@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { requireCreator } from '@/server/generations/access';
+import { InputReviewError } from '@/server/generations/moderation';
 import {
   GenerationError,
   startGenerations,
@@ -9,6 +10,7 @@ import {
 import { countTasks, getTasks } from '@/modules/ai-tasks/service';
 import { enforceMinIntervalRateLimit } from '@/lib/rate-limit';
 import { respData, respErr, respPage } from '@/lib/resp';
+import { m } from '@/paraglide/messages.js';
 
 async function GET({ request }: { request: Request }) {
   try {
@@ -28,8 +30,8 @@ async function GET({ request }: { request: Request }) {
       countTasks({ userId: access.userId, mediaType }),
     ]);
     return respPage(tasks.map(toView), total);
-  } catch (error) {
-    console.error('list generations failed:', error);
+  } catch {
+    console.error('Could not list generations');
     return respErr('Could not load your creations');
   }
 }
@@ -53,8 +55,14 @@ async function POST({ request }: { request: Request }) {
     const body = await request.json().catch(() => null);
     return respData({ items: await startGenerations(access.userId, body) });
   } catch (error) {
+    if (error instanceof InputReviewError) {
+      if (error.reason === 'prompt')
+        return respErr(m['studio.prompt_blocked']());
+      if (error.reason === 'image') return respErr(m['studio.image_blocked']());
+      return respErr(m['studio.check_unavailable']());
+    }
     if (error instanceof GenerationError) return respErr(error.message);
-    console.error('start generation failed:', error);
+    console.error('Could not start generation');
     return respErr('Could not start the generation. Try again.');
   }
 }

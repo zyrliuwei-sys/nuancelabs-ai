@@ -11,10 +11,10 @@ export function CTA() {
     <section className="section-gap">
       <div className="relative">
         <MovingPicture
-          src={sceneImage('astronaut')}
-          clip={clipOf(sceneImage('astronaut'))}
+          src={sceneImage('tunnel')}
+          clip={clipOf(sceneImage('tunnel'))}
           alt=""
-          className="h-[clamp(21rem,44vw,46rem)] w-full object-cover object-[30%_55%]"
+          className="h-[clamp(21rem,44vw,46rem)] w-full object-cover object-[60%_55%]"
         />
         <div aria-hidden className="fade-to-page" />
       </div>

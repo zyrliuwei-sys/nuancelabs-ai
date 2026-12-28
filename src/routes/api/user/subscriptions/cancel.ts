@@ -22,8 +22,8 @@ async function POST({ request }: { request: Request }) {
     });
 
     return respData(updated);
-  } catch (error: any) {
-    return respErr(error.message || 'Internal error');
+  } catch {
+    return respErr('Internal error');
   }
 }
 

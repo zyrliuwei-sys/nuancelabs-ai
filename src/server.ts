@@ -9,6 +9,10 @@ import {
   sanitizeUtm,
 } from './lib/cookie';
 import { redirectChineseEdition } from './lib/english-only';
+import {
+  applyResponseHeaders,
+  foreignSessionWrite,
+} from './lib/request-security';
 import { paraglideMiddleware } from './paraglide/server.js';
 
 // On Cloudflare Workers, stash the binding env (D1, ASSETS, …) on globalThis
@@ -128,6 +132,11 @@ export default {
   async fetch(req: Request): Promise<Response> {
     const redirect = redirectChineseEdition(req);
     if (redirect) return withMutableHeaders(redirect);
+    if (foreignSessionWrite(req))
+      return Response.json(
+        { code: -1, message: 'Same-origin request required' },
+        { status: 403 }
+      );
     await ensureCloudflareEnv();
     // Wrap the whole request so anything before/after the handler shares
     // the same db client too.
@@ -139,6 +148,7 @@ async function handleRequest(req: Request): Promise<Response> {
   const response = withMutableHeaders(
     await paraglideMiddleware(req, () => handler.fetch(req))
   );
+  applyResponseHeaders(response, new URL(req.url).pathname);
   // First-touch attribution: remember UTM params for 30 days so sign-up can
   // stamp them onto the user row. Never overwrite an existing cookie.
   const params = new URL(req.url).searchParams;

@@ -1,6 +1,12 @@
 import { normalizeSeeApiConfigs } from '@/config/seeapi';
 
 import {
+  readReview,
+  reviewRequest,
+  type ReviewInput,
+  type ReviewResult,
+} from './seeapi-moderation';
+import {
   AITaskStatus,
   type AIConfigs,
   type AIGenerateParams,
@@ -41,7 +47,7 @@ export class SeeApiProvider implements AIProvider {
     this.apiKey = values.seeapi_api_key;
   }
 
-  private async request(path: string, init: RequestInit): Promise<any> {
+  private async request(path: string, init: RequestInit): Promise<Response> {
     let response: Response;
     try {
       response = await fetch(`${this.baseUrl}${path}`, {
@@ -52,7 +58,7 @@ export class SeeApiProvider implements AIProvider {
           ...init.headers,
         },
         redirect: 'error',
-        signal: AbortSignal.timeout(25_000),
+        signal: init.signal ?? AbortSignal.timeout(25_000),
       });
     } catch {
       throw new SeeApiError('SeeAPI could not be reached', true);
@@ -67,10 +73,49 @@ export class SeeApiProvider implements AIProvider {
         status
       );
     }
-    const data = await response.json().catch(() => null);
+    return response;
+  }
+
+  private async generation(path: string, init: RequestInit) {
+    const response = await this.request(path, init);
+    const data: any = await response.json().catch(() => null);
     if (!data?.generation?.id)
       throw new SeeApiError('SeeAPI returned an unexpected response', true);
     return data.generation;
+  }
+
+  /** Inferences use their own API and return a top-level task object. */
+  async review(
+    input: ReviewInput,
+    request: { key: string } | { id: string },
+    signal?: AbortSignal
+  ): Promise<ReviewResult> {
+    const body = reviewRequest(input);
+    const response =
+      'id' in request
+        ? await this.request(
+            `/v1/inferences/${encodeURIComponent(request.id)}`,
+            {
+              method: 'GET',
+              signal,
+            }
+          )
+        : await this.request('/v1/inferences', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Idempotency-Key': request.key,
+            },
+            body: JSON.stringify(body),
+            signal,
+          });
+    const seconds = Number(response.headers.get('Retry-After'));
+    return readReview(
+      await response.json().catch(() => null),
+      body,
+      'id' in request ? request.id : undefined,
+      Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 2000
+    );
   }
 
   /**
@@ -85,7 +130,7 @@ export class SeeApiProvider implements AIProvider {
     const { endpoint, input, idempotencyKey } = params.options ?? {};
     if (!params.model || !endpoint || !idempotencyKey)
       throw new Error('model, endpoint and idempotencyKey are required');
-    const generation = await this.request('/v1/generations', {
+    const generation = await this.generation('/v1/generations', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -97,17 +142,22 @@ export class SeeApiProvider implements AIProvider {
   }
 
   async query({ taskId }: { taskId: string }): Promise<AITaskResult> {
-    const generation = await this.request(
+    const generation = await this.generation(
       `/v1/generations/${encodeURIComponent(taskId)}`,
       { method: 'GET' }
     );
+    if (generation.id !== taskId)
+      throw new SeeApiError('SeeAPI returned a different generation', true);
     const assets: any[] = Array.isArray(generation.result?.assets)
       ? generation.result.assets
       : [];
     const urls = (type: string) =>
       assets
         .filter(
-          (asset) => asset?.type === type && /^https:\/\//.test(asset.url ?? '')
+          (asset) =>
+            asset?.type === type &&
+            typeof asset.url === 'string' &&
+            /^https:\/\//.test(asset.url)
         )
         .map((asset) => asset.url as string);
     const statuses: Record<string, AITaskStatus> = {

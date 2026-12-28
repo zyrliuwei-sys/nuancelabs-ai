@@ -66,7 +66,7 @@ export function SiteFooter({
             {columns.map((col) => (
               <div key={col.title} className="space-y-3">
                 <p className="font-semibold">{col.title}</p>
-                <ul className="space-y-2 max-lg:space-y-0 max-lg:[&_a]:inline-flex max-lg:[&_a]:min-h-10 max-lg:[&_a]:items-center max-lg:[&_button]:min-h-10">
+                <ul className="space-y-2 max-lg:space-y-0 max-lg:[&_a]:flex max-lg:[&_a]:min-h-10 max-lg:[&_a]:items-center max-lg:[&_button]:min-h-10">
                   {col.links.map((link) => (
                     <li key={link.label}>
                       {link.onClick || !link.href ? (

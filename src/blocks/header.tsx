@@ -28,7 +28,6 @@ export function Header({
     { href: '/prompts', label: m['landing.nav.prompts']() },
     { href: '/#models', label: m['landing.nav.models']() },
     { href: '/pricing', label: m['landing.nav.pricing']() },
-    { href: '/blog', label: m['landing.nav.blog']() },
   ];
 
   return (

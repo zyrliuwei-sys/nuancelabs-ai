@@ -4,7 +4,12 @@ import { Pause, Play } from 'lucide-react';
 import { tDynamic } from '@/core/i18n/dynamic';
 import { useRouter } from '@/core/i18n/navigation';
 import { MAX_PROMPT_LENGTH, type MediaType } from '@/config/generation-models';
-import { clipOf, HERO_SCENES, sceneImage } from '@/config/showcase';
+import {
+  clipOf,
+  HERO_SCENES,
+  INITIAL_SCENE_ID,
+  sceneImage,
+} from '@/config/showcase';
 import { saveStudioDraft } from '@/lib/studio-draft';
 import { cn } from '@/lib/utils';
 import { m } from '@/paraglide/messages.js';
@@ -26,7 +31,7 @@ export function Hero() {
   const router = useRouter();
   const [type, setType] = useState<MediaType>('video');
   const [scene, setScene] = useState(
-    HERO_SCENES.find((item) => item.id === 'train')!
+    HERO_SCENES.find((item) => item.id === INITIAL_SCENE_ID)!
   );
   /** What the visitor typed. Null while the scene's prompt is showing. */
   const [typed, setTyped] = useState<string | null>(null);

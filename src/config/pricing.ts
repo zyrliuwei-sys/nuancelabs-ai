@@ -45,10 +45,11 @@ export type PricingProduct = {
 
 /**
  * Studio plans and credit packs. A run is charged CREDIT_MULTIPLIER (8) times
- * its SeeAPI credits (see src/config/generation-models.ts), and one credit sells
- * for roughly what SeeAPI charges for one of theirs. tests/generations.test.ts
- * checks that every plan keeps at least four times the upstream cost. The pricing section reads this catalog, so a change here also
- * changes what the page shows.
+ * its SeeAPI credits (see src/config/generation-models.ts). Every product must
+ * sell for at least seven times the upstream cost of its credits, which
+ * tests/generations.test.ts checks. The yearly plans are the tightest: they
+ * give the credits of twelve monthly payments for 40% less. The pricing section
+ * reads this catalog, so a change here also changes what the page shows.
  */
 export const pricingCatalog: Record<string, PricingProduct> = {
   starter_monthly: {
@@ -59,7 +60,7 @@ export const pricingCatalog: Record<string, PricingProduct> = {
     type: PaymentType.SUBSCRIPTION,
     priceInCents: 1900,
     currency: 'usd',
-    credits: 4000,
+    credits: 2200,
     plan: {
       name: 'Starter',
       interval: PaymentInterval.MONTH,
@@ -74,7 +75,7 @@ export const pricingCatalog: Record<string, PricingProduct> = {
     type: PaymentType.SUBSCRIPTION,
     priceInCents: 4900,
     currency: 'usd',
-    credits: 11000,
+    credits: 5800,
     plan: { name: 'Pro', interval: PaymentInterval.MONTH, intervalCount: 1 },
   },
   studio_monthly: {
@@ -85,18 +86,19 @@ export const pricingCatalog: Record<string, PricingProduct> = {
     type: PaymentType.SUBSCRIPTION,
     priceInCents: 9900,
     currency: 'usd',
-    credits: 24000,
+    credits: 12000,
     plan: { name: 'Studio', interval: PaymentInterval.MONTH, intervalCount: 1 },
   },
+  // Yearly: 40% less than twelve monthly payments, same credits.
   starter_yearly: {
     productId: 'starter_yearly',
     productName: 'Starter',
     planName: 'Starter',
     description: 'Starter Yearly',
     type: PaymentType.SUBSCRIPTION,
-    priceInCents: 18000,
+    priceInCents: 13680,
     currency: 'usd',
-    credits: 48000,
+    credits: 26400,
     plan: { name: 'Starter', interval: PaymentInterval.YEAR, intervalCount: 1 },
   },
   pro_yearly: {
@@ -105,9 +107,9 @@ export const pricingCatalog: Record<string, PricingProduct> = {
     planName: 'Pro',
     description: 'Pro Yearly',
     type: PaymentType.SUBSCRIPTION,
-    priceInCents: 46800,
+    priceInCents: 35280,
     currency: 'usd',
-    credits: 132000,
+    credits: 69600,
     plan: { name: 'Pro', interval: PaymentInterval.YEAR, intervalCount: 1 },
   },
   studio_yearly: {
@@ -116,40 +118,40 @@ export const pricingCatalog: Record<string, PricingProduct> = {
     planName: 'Studio',
     description: 'Studio Yearly',
     type: PaymentType.SUBSCRIPTION,
-    priceInCents: 94800,
+    priceInCents: 71280,
     currency: 'usd',
-    credits: 288000,
+    credits: 144000,
     plan: { name: 'Studio', interval: PaymentInterval.YEAR, intervalCount: 1 },
   },
   credits_small: {
     productId: 'credits_small',
     productName: 'Small pack',
     planName: 'Small pack',
-    description: '3,000 credits',
+    description: '1,700 credits',
     type: PaymentType.ONE_TIME,
     priceInCents: 1500,
     currency: 'usd',
-    credits: 3000,
+    credits: 1700,
   },
   credits_medium: {
     productId: 'credits_medium',
     productName: 'Medium pack',
     planName: 'Medium pack',
-    description: '8,000 credits',
+    description: '4,500 credits',
     type: PaymentType.ONE_TIME,
     priceInCents: 3900,
     currency: 'usd',
-    credits: 8000,
+    credits: 4500,
   },
   credits_large: {
     productId: 'credits_large',
     productName: 'Large pack',
     planName: 'Large pack',
-    description: '21,000 credits',
+    description: '11,700 credits',
     type: PaymentType.ONE_TIME,
     priceInCents: 9900,
     currency: 'usd',
-    credits: 21000,
+    credits: 11700,
   },
 
   // Guest posts (see src/modules/guest-posts). Published permanently, every

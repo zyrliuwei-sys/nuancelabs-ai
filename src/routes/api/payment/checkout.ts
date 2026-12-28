@@ -125,9 +125,9 @@ async function POST({ request }: { request: Request }) {
     });
 
     return respData({ checkout_url: checkout.checkoutInfo.checkoutUrl });
-  } catch (error: any) {
-    console.error('checkout error:', error);
-    return respErr(error.message || 'Checkout failed');
+  } catch {
+    console.error('Payment checkout failed');
+    return respErr('Checkout failed');
   }
 }
 

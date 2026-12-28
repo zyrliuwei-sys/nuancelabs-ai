@@ -12,22 +12,7 @@ import {
 import { md5 } from '@/lib/hash';
 import { enforceMinIntervalRateLimit } from '@/lib/rate-limit';
 import { respData, respErr } from '@/lib/resp';
-
-// Raster formats only. SVG can carry script and would run on whatever origin
-// serves it, so it is not accepted from users.
-const extFromMime = (mimeType: string) => {
-  const map: Record<string, string> = {
-    'image/jpeg': 'jpg',
-    'image/jpg': 'jpg',
-    'image/png': 'png',
-    'image/webp': 'webp',
-    'image/gif': 'gif',
-    'image/avif': 'avif',
-    'image/heic': 'heic',
-    'image/heif': 'heif',
-  };
-  return map[mimeType] || '';
-};
+import { rasterExtension, readUploadFiles } from '@/lib/upload-validation';
 
 // Cap for the no-storage local-disk fallback (dev). Configurable via INLINE_IMAGE_MAX_KB.
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
@@ -90,20 +75,22 @@ async function POST({ request }: { request: Request }) {
     });
     if (userLimited) return userLimited;
 
-    // Refuse oversized bodies before buffering them, when the size is declared.
-    const declared = Number(request.headers.get('content-length') || 0);
-    if (declared > MAX_REQUEST_BYTES + 64 * 1024) {
-      return respErr('Upload is larger than 20MB in total');
-    }
-
-    const formData = await request.formData();
-    const files = formData.getAll('files') as File[];
-    if (!files.length) return respErr('No files provided');
-    if (files.length > MAX_FILES_PER_REQUEST) {
-      return respErr(`At most ${MAX_FILES_PER_REQUEST} files per upload`);
-    }
-    if (files.reduce((sum, f) => sum + f.size, 0) > MAX_REQUEST_BYTES) {
-      return respErr('Upload is larger than 20MB in total');
+    const files = await readUploadFiles(
+      request,
+      'files',
+      MAX_FILES_PER_REQUEST,
+      MAX_REQUEST_BYTES
+    );
+    if (!files)
+      return respErr('Upload up to 10 images, at most 20 MB in total');
+    // Validate the entire batch before writing any of its files.
+    const images = [];
+    for (const file of files) {
+      if (file.size > MAX_UPLOAD_BYTES)
+        return respErr('Each image must be 10 MB or smaller');
+      const ext = await rasterExtension(file);
+      if (!ext) return respErr('Unsupported image format');
+      images.push({ file, ext });
     }
 
     const storage = await getStorage();
@@ -114,17 +101,7 @@ async function POST({ request }: { request: Request }) {
       deduped: boolean;
     }> = [];
 
-    for (const file of files) {
-      // The extension (and so how the file is served) comes only from this
-      // allow-list — never from the client-supplied file name.
-      const ext = extFromMime(file.type);
-      if (!ext) {
-        return respErr(`File ${file.name} is not a supported image type`);
-      }
-      if (file.size > MAX_UPLOAD_BYTES) {
-        return respErr(`File ${file.name} is larger than 10MB`);
-      }
-
+    for (const { file, ext } of images) {
       const arrayBuffer = await file.arrayBuffer();
       const body = new Uint8Array(arrayBuffer);
 
@@ -142,6 +119,8 @@ async function POST({ request }: { request: Request }) {
       // local URL. Avoids inlining a giant base64 data URL into DB columns (some
       // are varchar(255)). Configure R2 (admin → Storage) for production.
       if (!storage) {
+        if (process.env.NODE_ENV === 'production')
+          return respErr('Uploads are not available right now');
         // Cloudflare Workers have no writable filesystem — fail clearly
         // instead of with an opaque fs error.
         if ((globalThis as any).__CF_ENV__) {
@@ -191,7 +170,7 @@ async function POST({ request }: { request: Request }) {
 
       const url = previewUrl ?? result.url;
       if (!result.success || !url) {
-        return respErr(result.error || 'Upload failed');
+        return respErr('Upload failed');
       }
 
       uploadResults.push({
@@ -206,9 +185,8 @@ async function POST({ request }: { request: Request }) {
       urls: uploadResults.map((r) => r.url),
       results: uploadResults,
     });
-  } catch (e: any) {
-    console.error('upload image failed:', e);
-    return respErr(e?.message || 'upload image failed');
+  } catch {
+    return respErr('Upload failed');
   }
 }
 

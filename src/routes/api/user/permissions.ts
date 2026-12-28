@@ -14,8 +14,8 @@ async function GET({ request }: { request: Request }) {
     const permissions = await getUserPermissionCodes(session.user.id);
     const isAdmin = matchPermission('admin.*', permissions);
     return respData({ isAdmin, permissions });
-  } catch (error: any) {
-    return respErr(error.message || 'Internal error');
+  } catch {
+    return respErr('Internal error');
   }
 }
 

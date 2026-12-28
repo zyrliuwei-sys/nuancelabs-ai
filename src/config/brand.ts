@@ -10,10 +10,10 @@ export const LIGHTS = [
 
 /** Tonal scale, light to dark. Tokens `--tone-1` to `--tone-6` in globals.css. */
 export const TONES = [
-  { token: '--tone-1', hex: '#f1efe9' },
-  { token: '--tone-2', hex: '#c3e6f0' },
-  { token: '--tone-3', hex: '#86d3ea' },
-  { token: '--tone-4', hex: '#3a8fae' },
-  { token: '--tone-5', hex: '#1d4857' },
-  { token: '--tone-6', hex: '#0c0e0d' },
+  { cssVariable: '--tone-1', hex: '#f1efe9' },
+  { cssVariable: '--tone-2', hex: '#c3e6f0' },
+  { cssVariable: '--tone-3', hex: '#86d3ea' },
+  { cssVariable: '--tone-4', hex: '#3a8fae' },
+  { cssVariable: '--tone-5', hex: '#1d4857' },
+  { cssVariable: '--tone-6', hex: '#0c0e0d' },
 ] as const;

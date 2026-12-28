@@ -8,8 +8,8 @@
  * Plain values (no prefix) pass through decryptSecret unchanged, so legacy
  * plaintext rows keep working and get encrypted on their next save.
  *
- * Key source: CONFIG_ENCRYPTION_KEY env var. When unset, encryption is
- * disabled entirely — values are stored as plaintext (the original behavior).
+ * Production requires CONFIG_ENCRYPTION_KEY to save a new secret.
+ * Development can still run without a key in an isolated local database.
  * Already-encrypted rows still decrypt as long as the key stays configured.
  *
  * This protects against database-only compromise (leaked backups, SQL
@@ -56,13 +56,18 @@ export function isEncryptedSecret(value: string): boolean {
 
 /**
  * Encrypt a secret for storage. Returns the value unchanged (plaintext) when
- * it's empty, already encrypted, or CONFIG_ENCRYPTION_KEY is not configured.
+ * it's empty, already encrypted, or local development has no key.
  */
 export async function encryptSecret(plain: string): Promise<string> {
   if (!plain || isEncryptedSecret(plain)) return plain;
 
   const secret = getEncryptionSecret();
-  if (!secret) return plain;
+  if (!secret?.trim()) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('CONFIG_ENCRYPTION_KEY is required to save credentials');
+    }
+    return plain;
+  }
 
   const key = await deriveKey(secret);
   const iv = crypto.getRandomValues(new Uint8Array(IV_LENGTH));

@@ -65,8 +65,8 @@ async function GET({ request }: { request: Request }) {
       .offset(offset);
 
     return respPage(rows, totalResult.count);
-  } catch (error: any) {
-    return respErr(error.message || 'Internal error');
+  } catch {
+    return respErr('Internal error');
   }
 }
 
