@@ -6,7 +6,9 @@ import { getLocalPosts, mergePosts } from '@/content/posts';
 
 const STATIC_PATHS = [
   '',
+  '/create',
   '/pricing',
+  '/brand',
   '/blog',
   '/privacy-policy',
   '/terms-of-service',

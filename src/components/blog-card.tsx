@@ -41,7 +41,7 @@ export function BlogCard({
       )}
       <div className="flex flex-1 flex-col gap-3 p-6">
         {badge && (
-          <span className="text-muted-foreground border-border w-fit rounded-full border px-2 py-0.5 text-[11px] font-medium tracking-wide uppercase">
+          <span className="text-muted-foreground border-border w-fit rounded-lg border px-2 py-0.5 text-[11px] font-medium tracking-wide uppercase">
             {badge}
           </span>
         )}

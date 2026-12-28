@@ -44,10 +44,10 @@ export function SiteFooter({
   const year = new Date().getFullYear();
 
   return (
-    <footer className="bg-neutral-950 text-neutral-100">
-      <div className="mx-auto max-w-7xl px-6 pt-14 pb-6 sm:px-10 sm:pt-16 lg:px-16">
+    <footer className="text-foreground border-t">
+      <div className="mx-auto max-w-[1400px] px-4 pt-14 pb-6 sm:px-6 sm:pt-20">
         {tagline && (
-          <p className="mb-12 w-full font-serif text-3xl leading-[1.15] tracking-tight text-neutral-100 italic sm:text-4xl">
+          <p className="text-foreground display mb-12 w-full text-3xl sm:text-5xl">
             {tagline}
           </p>
         )}
@@ -65,7 +65,7 @@ export function SiteFooter({
           >
             {columns.map((col) => (
               <div key={col.title} className="space-y-5">
-                <p className="text-[13px] font-semibold tracking-wide text-neutral-100">
+                <p className="text-foreground text-[13px] font-semibold tracking-wide">
                   {col.title}
                 </p>
                 <ul className="space-y-2">
@@ -75,7 +75,7 @@ export function SiteFooter({
                         <button
                           type="button"
                           onClick={link.onClick}
-                          className="text-sm text-neutral-400 transition-colors hover:text-neutral-100"
+                          className="text-muted-foreground hover:text-foreground text-sm transition-colors"
                         >
                           {link.label}
                         </button>
@@ -84,7 +84,7 @@ export function SiteFooter({
                           href={link.href}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-sm text-neutral-400 transition-colors hover:text-neutral-100"
+                          className="text-muted-foreground hover:text-foreground text-sm transition-colors"
                         >
                           {link.label}
                         </a>
@@ -92,7 +92,7 @@ export function SiteFooter({
                         <Link
                           href={link.href}
                           target={link.external ? '_blank' : undefined}
-                          className="text-sm text-neutral-400 transition-colors hover:text-neutral-100"
+                          className="text-muted-foreground hover:text-foreground text-sm transition-colors"
                         >
                           {link.label}
                         </Link>
@@ -118,7 +118,7 @@ export function SiteFooter({
                   aria-label={s.label}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-neutral-300 transition-colors hover:text-neutral-100"
+                  className="text-muted-foreground hover:text-foreground transition-colors"
                 >
                   <s.icon className="size-[18px]" />
                 </a>
@@ -129,13 +129,13 @@ export function SiteFooter({
           )}
           <LocaleSelector
             variant="pill"
-            className="border-neutral-700 text-neutral-200 hover:bg-white/5 hover:text-neutral-50"
+            className="border-border text-foreground hover:bg-muted hover:text-foreground"
           />
         </div>
 
         {/* Bottom bar */}
-        <div className="mt-6 flex flex-col gap-3 border-t border-neutral-800 pt-5 sm:flex-row sm:items-center sm:justify-between">
-          <span className="text-sm text-neutral-400 sm:ml-auto">
+        <div className="border-border mt-6 flex flex-col gap-3 border-t pt-5 sm:flex-row sm:items-center sm:justify-between">
+          <span className="text-muted-foreground text-sm sm:ml-auto">
             {copyright ||
               `© ${year} ${envConfigs.app_name}. All rights reserved.`}
           </span>

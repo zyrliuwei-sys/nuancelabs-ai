@@ -19,7 +19,43 @@ import { paraglideMiddleware } from './paraglide/server.js';
 const CF_WORKERS_MODULE = 'cloudflare:workers';
 let cfEnvPromise: Promise<void> | null = null;
 
+// Nitro serves development requests in a separate runtime from Vite. Use
+// the same Wrangler proxy for the database and optional R2 binding.
+async function connectDevBindings() {
+  type Bindings = {
+    DB: unknown;
+    BUCKET?: unknown;
+    R2_BUCKET_NAME?: string;
+  };
+  const runtime = globalThis as typeof globalThis & {
+    __CF_ENV__?: Bindings;
+  };
+  if (runtime.__CF_ENV__?.DB) return;
+  const { getPlatformProxy } = await import('wrangler');
+  const proxy = await getPlatformProxy<Bindings>({
+    configPath: 'wrangler.jsonc',
+    envFiles: [],
+    persist: false,
+  });
+  if (!proxy.env.DB) {
+    await proxy.dispose();
+    throw new Error('Missing D1 binding "DB" in wrangler.jsonc');
+  }
+  const { DB, BUCKET, R2_BUCKET_NAME } = proxy.env;
+  runtime.__CF_ENV__ = { DB, BUCKET, R2_BUCKET_NAME };
+  import.meta.hot?.prune(() => {
+    delete runtime.__CF_ENV__;
+    return proxy.dispose();
+  });
+}
+
 function ensureCloudflareEnv(): Promise<void> {
+  if (import.meta.env.DEV && envConfigs.database_provider === 'd1') {
+    return (cfEnvPromise ??= connectDevBindings().catch((error) => {
+      cfEnvPromise = null;
+      throw error;
+    }));
+  }
   if (!cfEnvPromise) {
     cfEnvPromise = import(/* @vite-ignore */ CF_WORKERS_MODULE)
       .then((mod) => {

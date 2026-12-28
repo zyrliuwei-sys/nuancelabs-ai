@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -65,6 +66,33 @@ async function signUp(id: string, roleName: string) {
 await seedRole('super_admin', ['*']);
 await seedRole('editor', ['admin.access', 'admin.posts.write']);
 await seedRole('member', ['app.generate']);
+
+test('D1 role scripts never open a leftover SQLite URL', () => {
+  for (const script of ['init-rbac', 'assign-role']) {
+    const file = join(directory, script + '.db');
+    const result = spawnSync(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        `scripts/${script}.ts`,
+        '--email=user@example.test',
+        '--role=viewer',
+      ],
+      {
+        env: {
+          ...process.env,
+          DATABASE_PROVIDER: 'd1',
+          DATABASE_URL: `file:${file}`,
+        },
+        encoding: 'utf8',
+      }
+    );
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /For D1/);
+    assert.equal(existsSync(file), false);
+  }
+});
 
 test('an admin role set as the signup default is never granted', async () => {
   assert.deepEqual(await signUp('u-super', 'super_admin'), []);

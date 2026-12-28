@@ -336,7 +336,16 @@ export async function planDeductForRefund(params: {
 
 // --- Revoke (restore credits from a consumed record) ---
 
-export async function revoke(consumeCreditId: string) {
+/**
+ * Plan returning a consumption's credits without writing anything, so callers
+ * can bundle the refund with their own writes (ai-tasks fails a task and
+ * refunds it in one step). Null when there is nothing left to give back. The
+ * first step claims the record, so a retried or concurrent revoke restores
+ * credits exactly once.
+ */
+export async function planRevoke(
+  consumeCreditId: string
+): Promise<{ steps: (q: any) => AtomicStep[] } | null> {
   const [consumeRecord] = await db()
     .select()
     .from(credit)
@@ -349,16 +358,14 @@ export async function revoke(consumeCreditId: string) {
     )
     .limit(1);
 
-  if (!consumeRecord || !consumeRecord.consumedDetail) return;
+  if (!consumeRecord || !consumeRecord.consumedDetail) return null;
 
   const items: { creditId: string; creditsConsumed: number }[] = JSON.parse(
     consumeRecord.consumedDetail
   );
 
-  try {
-    await atomic((q) => [
-      // Claim the consumption record first: a retried or concurrent revoke
-      // (e.g. a provider's failure callback delivered twice) must restore once.
+  return {
+    steps: (q) => [
       guard({
         table: credit,
         column: 'userId',
@@ -379,7 +386,15 @@ export async function revoke(consumeCreditId: string) {
           })
           .where(eq(credit.id, item.creditId))
       ),
-    ]);
+    ],
+  };
+}
+
+export async function revoke(consumeCreditId: string) {
+  const plan = await planRevoke(consumeCreditId);
+  if (!plan) return;
+  try {
+    await atomic(plan.steps);
   } catch (error) {
     if (error instanceof AtomicGuardError) return; // already revoked
     throw error;

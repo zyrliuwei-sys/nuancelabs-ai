@@ -234,7 +234,7 @@ function BlogPostPage() {
                 {m['blog.sponsored']()}
               </span>
             )}
-            <h1 className="text-foreground text-3xl font-semibold tracking-tight md:text-4xl">
+            <h1 className="display text-foreground text-4xl text-balance md:text-5xl">
               {post.title}
             </h1>
             <div className="text-muted-foreground mt-4 flex items-center gap-4 text-sm">

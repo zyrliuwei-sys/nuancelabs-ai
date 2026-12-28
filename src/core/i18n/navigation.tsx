@@ -27,6 +27,9 @@ export function Link({ href, locale, prefetch, ...rest }: LinkProps) {
     return <a href={href} {...rest} />;
   }
   const Comp = RouterLink as any;
+  // `to` is a path only; a query string has to go through `search`.
+  if (href.includes('?'))
+    return <Comp {...toNavigateOptions(href)} {...rest} />;
   return <Comp to={href} {...rest} />;
 }
 

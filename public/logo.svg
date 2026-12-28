@@ -1,6 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Logo">
-  <rect width="512" height="512" rx="112" fill="#0a0a0a"/>
-  <rect x="128" y="128" width="112" height="256" rx="28" fill="#ffffff"/>
-  <rect x="272" y="128" width="112" height="112" rx="28" fill="#ffffff"/>
-  <rect x="272" y="272" width="112" height="112" rx="28" fill="#ffffff"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="512" height="512"><rect width="48" height="48" rx="8" fill="#0f2f3d"/><rect x="5" y="5" width="6" height="38" fill="#4f7f90"/><rect x="13" y="7" width="6" height="15" fill="#729cab"/><rect x="21" y="16.5" width="6" height="15" fill="#96b8c4"/><rect x="29" y="26" width="6" height="15" fill="#bcd4dc"/><rect x="37" y="5" width="6" height="38" fill="#e8f2f5"/></svg>

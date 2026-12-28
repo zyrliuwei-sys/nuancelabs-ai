@@ -15,13 +15,13 @@ export function Blog({ posts }: { posts: BlogPost[] }) {
   if (posts.length === 0) return null;
 
   return (
-    <section id="blog" className="px-4 py-24 sm:py-32">
-      <div className="mx-auto max-w-5xl">
-        <div className="mb-20 text-center">
-          <h2 className="font-serif text-4xl font-normal tracking-tight sm:text-5xl">
+    <section id="blog" className="px-4 pb-24 sm:px-6 sm:pb-36">
+      <div className="mx-auto max-w-[1352px]">
+        <div className="mb-12">
+          <h2 className="display text-3xl sm:text-5xl">
             {m['landing.blog.title']()}
           </h2>
-          <p className="text-muted-foreground mx-auto mt-5 max-w-lg">
+          <p className="text-muted-foreground mt-5 max-w-lg text-lg">
             {m['landing.blog.description']()}
           </p>
         </div>
@@ -40,7 +40,7 @@ export function Blog({ posts }: { posts: BlogPost[] }) {
             />
           ))}
         </div>
-        <div className="mt-10 text-center">
+        <div className="mt-10">
           <Link
             href="/blog"
             className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 text-sm font-medium transition-colors"

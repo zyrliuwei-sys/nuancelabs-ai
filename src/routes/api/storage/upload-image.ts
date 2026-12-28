@@ -4,7 +4,11 @@ import { createFileRoute } from '@tanstack/react-router';
 
 import { getAuth } from '@/core/auth';
 import { envConfigs } from '@/config';
-import { getStorage } from '@/modules/storage/service';
+import {
+  getStorage,
+  privateImageKey,
+  readPrivateImage,
+} from '@/modules/storage/service';
 import { md5 } from '@/lib/hash';
 import { enforceMinIntervalRateLimit } from '@/lib/rate-limit';
 import { respData, respErr } from '@/lib/resp';
@@ -33,6 +37,38 @@ const MAX_REQUEST_BYTES = 20 * 1024 * 1024;
 
 const INLINE_MAX_BYTES =
   (Number(envConfigs.inline_image_max_kb) || 10240) * 1024;
+
+// Private uploads are only readable by their owner. Never accept a bucket
+// path or a user ID from the client, even for a signed-in request.
+async function GET({ request }: { request: Request }) {
+  const file = new URL(request.url).searchParams.get('file') ?? '';
+  const ext = /^[a-f0-9]{32}\.(jpg|png|webp|gif|avif|heic|heif)$/.exec(
+    file
+  )?.[1];
+  if (!ext) return new Response(null, { status: 404 });
+  // Browsers load several thumbnails at once. Limit repeats of each file.
+  const limit = { intervalMs: 100, keyPrefix: `read-private-image:${file}` };
+  const limited = enforceMinIntervalRateLimit(request, limit);
+  if (limited) return limited;
+  const session = await getAuth().api.getSession({ headers: request.headers });
+  if (!session?.user) return new Response(null, { status: 401 });
+  const userLimited = enforceMinIntervalRateLimit(request, {
+    ...limit,
+    extraKey: session.user.id,
+  });
+  if (userLimited) return userLimited;
+  const body = await readPrivateImage(session.user.id, file);
+  if (!body) return new Response(null, { status: 404 });
+  return new Response(body, {
+    headers: {
+      'Content-Type': `image/${ext === 'jpg' ? 'jpeg' : ext}`,
+      'Cache-Control': 'private, no-store',
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+      'X-Content-Type-Options': 'nosniff',
+      'Cross-Origin-Resource-Policy': 'same-origin',
+    },
+  });
+}
 
 async function POST({ request }: { request: Request }) {
   const limited = enforceMinIntervalRateLimit(request, {
@@ -93,9 +129,14 @@ async function POST({ request }: { request: Request }) {
       const body = new Uint8Array(arrayBuffer);
 
       const digest = md5(body);
-      // R2Provider prepends its own uploadPath (default `uploads`), so the object
-      // key is the bare filename. The local fallback uses `public/uploads/<file>`.
-      const objectKey = `${digest}.${ext}`;
+      const filename = `${digest}.${ext}`;
+      const isPrivate = storage && !storage.getPublicUrl({ key: filename });
+      const objectKey = isPrivate
+        ? privateImageKey(session.user.id, filename)
+        : filename;
+      const previewUrl = isPrivate
+        ? `/api/storage/upload-image?file=${filename}`
+        : undefined;
 
       // No storage configured → persist to public/uploads and return a short
       // local URL. Avoids inlining a giant base64 data URL into DB columns (some
@@ -128,7 +169,8 @@ async function POST({ request }: { request: Request }) {
 
       const exists = await storage.exists({ key: objectKey });
       if (exists) {
-        const publicUrl = storage.getPublicUrl({ key: objectKey });
+        const publicUrl =
+          previewUrl ?? storage.getPublicUrl({ key: objectKey });
         if (publicUrl) {
           uploadResults.push({
             url: publicUrl,
@@ -147,12 +189,13 @@ async function POST({ request }: { request: Request }) {
         disposition: 'inline',
       });
 
-      if (!result.success || !result.url) {
+      const url = previewUrl ?? result.url;
+      if (!result.success || !url) {
         return respErr(result.error || 'Upload failed');
       }
 
       uploadResults.push({
-        url: result.url,
+        url,
         key: result.key || objectKey,
         filename: file.name,
         deduped: false,
@@ -171,6 +214,6 @@ async function POST({ request }: { request: Request }) {
 
 export const Route = createFileRoute('/api/storage/upload-image')({
   server: {
-    handlers: { POST },
+    handlers: { GET, POST },
   },
 });

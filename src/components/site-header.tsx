@@ -23,19 +23,30 @@ export interface NavLink {
 /** Off-site URLs render as plain <a>; internal paths use the locale-aware Link. */
 const isExternalHref = (href: string) => /^https?:\/\//.test(href);
 
-export function SiteHeader({ navLinks }: { navLinks?: NavLink[] }) {
+export function SiteHeader({
+  navLinks,
+  cta,
+  signIn,
+}: {
+  navLinks?: NavLink[];
+  /** Main action. Defaults to "Get started" for signed-out visitors. */
+  cta?: NavLink;
+  /** Sign-in link shown next to the main action while signed out. */
+  signIn?: NavLink;
+}) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { data: session } = useSession();
   const user = session?.user;
 
   return (
-    <header className="bg-background/80 sticky top-0 z-50 w-full backdrop-blur-sm">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+    <header className="bg-background/90 sticky top-0 z-50 w-full backdrop-blur-sm">
+      <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between px-4 sm:px-6">
         {/* Brand */}
-        <Link href="/" className="flex items-center">
-          <span className="font-serif text-lg italic">
-            {envConfigs.app_name}
-          </span>
+        <Link href="/" className="flex items-center gap-2.5">
+          {envConfigs.app_logo && (
+            <img src={envConfigs.app_logo} alt="" className="size-7" />
+          )}
+          <span className="display text-lg">{envConfigs.app_name}</span>
         </Link>
 
         {/* Desktop nav */}
@@ -47,7 +58,7 @@ export function SiteHeader({ navLinks }: { navLinks?: NavLink[] }) {
                 href={link.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-muted-foreground hover:text-foreground text-sm transition-colors"
+                className="text-foreground/80 hover:text-foreground text-sm font-medium transition-colors"
               >
                 {link.label}
               </a>
@@ -56,7 +67,7 @@ export function SiteHeader({ navLinks }: { navLinks?: NavLink[] }) {
                 key={link.href}
                 href={link.href}
                 target={link.external ? '_blank' : undefined}
-                className="text-muted-foreground hover:text-foreground text-sm transition-colors"
+                className="text-foreground/80 hover:text-foreground text-sm font-medium transition-colors"
               >
                 {link.label}
               </Link>
@@ -75,10 +86,26 @@ export function SiteHeader({ navLinks }: { navLinks?: NavLink[] }) {
               image={user.image}
             />
           ) : (
-            <Link href="/settings" className={cn(buttonVariants(), 'gap-1.5')}>
-              {m['common.nav.get_started']()}
-              <ArrowRight className="size-4" />
-            </Link>
+            <>
+              {signIn && (
+                <Link
+                  href={signIn.href}
+                  className={cn(
+                    buttonVariants({ variant: 'ghost' }),
+                    'h-9 rounded-lg px-4'
+                  )}
+                >
+                  {signIn.label}
+                </Link>
+              )}
+              <Link
+                href={cta?.href ?? '/settings'}
+                className={cn(buttonVariants(), 'h-9 gap-1.5 rounded-lg px-4')}
+              >
+                {cta?.label ?? m['common.nav.get_started']()}
+                {!cta && <ArrowRight className="size-4" />}
+              </Link>
+            </>
           )}
         </div>
 
@@ -133,13 +160,26 @@ export function SiteHeader({ navLinks }: { navLinks?: NavLink[] }) {
                 image={user.image}
               />
             ) : (
-              <Link
-                href="/settings"
-                className={cn(buttonVariants(), 'gap-1.5')}
-                onClick={() => setMobileOpen(false)}
-              >
-                {m['common.nav.get_started']()}
-              </Link>
+              <>
+                {signIn && (
+                  <Link
+                    href={signIn.href}
+                    className={cn(
+                      buttonVariants({ variant: 'ghost' }),
+                      'h-9 rounded-lg px-4'
+                    )}
+                  >
+                    {signIn.label}
+                  </Link>
+                )}
+                <Link
+                  href={cta?.href ?? '/settings'}
+                  className={cn(buttonVariants(), 'h-9 rounded-lg px-4')}
+                  onClick={() => setMobileOpen(false)}
+                >
+                  {cta?.label ?? m['common.nav.get_started']()}
+                </Link>
+              </>
             )}
           </div>
         </div>

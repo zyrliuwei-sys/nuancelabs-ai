@@ -14,8 +14,7 @@ import { Button } from '@/components/ui/button';
 type IconComponent = ComponentType<SVGProps<SVGSVGElement>>;
 
 export type PricingFeature =
-  | string
-  | { icon?: IconComponent; label: string; tooltip?: string };
+  string | { icon?: IconComponent; label: string; tooltip?: string };
 
 export interface PricingPlan {
   id: string;
@@ -111,14 +110,14 @@ export function PricingTable({
     <div className="space-y-10">
       {/* Group tabs — pill toggle */}
       {groups.length > 1 && (
-        <div className="flex justify-center">
-          <div className="border-border bg-muted/40 inline-flex items-center rounded-full border p-1">
+        <div className="flex justify-start">
+          <div className="border-border bg-muted/40 inline-flex items-center rounded-lg border p-1">
             {groups.map((group) => (
               <button
                 key={group.key}
                 onClick={() => setActiveGroup(group.key)}
                 className={cn(
-                  'rounded-full px-5 py-1.5 text-sm font-medium transition-colors',
+                  'rounded-lg px-5 py-1.5 text-sm font-medium transition-colors',
                   activeGroup === group.key
                     ? 'bg-background text-foreground shadow-sm'
                     : 'text-muted-foreground hover:text-foreground'
@@ -134,11 +133,11 @@ export function PricingTable({
       {/* Plans grid */}
       <div
         className={cn(
-          'mx-auto grid gap-6',
+          'grid gap-4',
           currentGroup?.plans.length === 2
             ? 'max-w-3xl sm:grid-cols-2'
             : currentGroup?.plans.length === 3
-              ? 'max-w-5xl sm:grid-cols-2 lg:grid-cols-3'
+              ? 'sm:grid-cols-2 lg:grid-cols-3'
               : 'max-w-6xl sm:grid-cols-2 lg:grid-cols-4'
         )}
       >
@@ -148,7 +147,7 @@ export function PricingTable({
             className={cn(
               'border-border relative flex flex-col rounded-2xl border p-8 transition-all',
               plan.featured
-                ? 'bg-card ring-foreground/10 shadow-md ring-1'
+                ? 'bg-card border-primary ring-primary ring-1'
                 : 'bg-background hover:border-foreground/30'
             )}
           >
@@ -161,7 +160,7 @@ export function PricingTable({
 
             {/* Price */}
             <div className="mb-2 flex items-baseline gap-1">
-              <span className="font-serif text-5xl tracking-tight">
+              <span className="display text-5xl tabular-nums">
                 {plan.price}
               </span>
               {plan.interval && (
@@ -186,7 +185,7 @@ export function PricingTable({
             {/* CTA — full-width pill */}
             <Button
               variant={plan.featured ? 'default' : 'outline'}
-              className="h-10 w-full rounded-full text-sm font-medium"
+              className="h-10 w-full rounded-lg text-sm font-medium"
               onClick={() => handleCheckout(plan)}
               disabled={loadingId === plan.id}
             >

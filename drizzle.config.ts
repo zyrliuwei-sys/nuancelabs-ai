@@ -6,6 +6,13 @@ loadEnvFiles();
 
 const provider = process.env.DATABASE_PROVIDER || 'sqlite';
 
+// Generate SQLite SQL for D1, but never run D1 operations against local.db.
+if (provider === 'd1' && !process.argv.includes('generate')) {
+  throw new Error(
+    'Use pnpm db:generate and wrangler d1 migrations apply DB --remote for D1.'
+  );
+}
+
 const dialectMap: Record<string, 'sqlite' | 'postgresql' | 'mysql' | 'turso'> =
   {
     sqlite: 'sqlite',

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { LifeBuoy, X } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -39,6 +39,10 @@ export function SupportWidget() {
   const [uploaderKey, setUploaderKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const features = useUserFeatures();
+  // The feature switches load in the browser and can arrive before this part of
+  // the page hydrates, so wait for mount to match the server's empty output.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   async function submit() {
     if (!title.trim() || !content.trim()) {
@@ -62,7 +66,7 @@ export function SupportWidget() {
   }
 
   // Hidden while tickets are switched off (and until that is known).
-  if (!features.loaded || !features.tickets) return null;
+  if (!mounted || !features.loaded || !features.tickets) return null;
 
   return (
     <>

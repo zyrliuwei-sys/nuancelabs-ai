@@ -19,6 +19,12 @@ import { adminScopes } from '../src/lib/admin-operations';
 // ─── Create DB connection based on provider ─────────────────────────────────
 async function createScriptDb() {
   const provider = process.env.DATABASE_PROVIDER || 'sqlite';
+  if (provider === 'd1') {
+    console.error(
+      'For D1, seed an explicit SQLite staging file and import it with Wrangler.'
+    );
+    process.exit(1);
+  }
   const url = process.env.DATABASE_URL || 'file:data/local.db';
 
   if (provider === 'postgres' || provider === 'postgresql') {

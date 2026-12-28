@@ -1,9 +1,9 @@
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNull } from 'drizzle-orm';
 
 import { db } from '@/core/db';
-import { atomic, AtomicGuardError } from '@/core/db/atomic';
+import { atomic, AtomicGuardError, guard } from '@/core/db/atomic';
 import { aiTask } from '@/config/db/schema';
-import { planConsume, revoke } from '@/modules/credits/service';
+import { planConsume, planRevoke } from '@/modules/credits/service';
 import { getUuid } from '@/lib/hash';
 
 export enum AITaskStatus {
@@ -13,6 +13,9 @@ export enum AITaskStatus {
   FAILED = 'failed',
   CANCELED = 'canceled',
 }
+
+/** A task in one of these can still change; the others are final. */
+const OPEN_STATUSES = [AITaskStatus.PENDING, AITaskStatus.PROCESSING];
 
 /**
  * Create an AI task with optional credit consumption.
@@ -39,6 +42,7 @@ export async function createTask(params: {
       prompt,
       status: AITaskStatus.PENDING,
       costCredits: costCredits || 0,
+      options: options ? JSON.stringify(options) : null,
     };
 
     // Plan the credit charge first, then write the task and the charge in one
@@ -56,6 +60,7 @@ export async function createTask(params: {
     if (plan === null) throw new Error('Insufficient credits');
     if (plan) {
       // Stored for revocation if the task fails.
+      taskData.creditId = plan.consumedCredit.id;
       taskData.taskInfo = JSON.stringify({
         creditId: plan.consumedCredit.id,
       });
@@ -83,42 +88,100 @@ export async function createTask(params: {
 }
 
 /**
- * Update task status. Revokes credits on failure.
+ * Move an open task forward. A finished task never changes again, so a late or
+ * repeated provider answer is ignored. Failing (or canceling) a task returns
+ * its credits in the same atomic write. Resolves to whether this call made
+ * the change.
  */
 export async function updateTask(params: {
   taskId: string;
   status: AITaskStatus;
+  /** The provider's own task id, once it has accepted the job. */
+  providerTaskId?: string;
   taskResult?: any;
-}) {
-  const { taskId, status, taskResult } = params;
-
-  const [task] = await db()
-    .select()
-    .from(aiTask)
-    .where(eq(aiTask.id, taskId))
-    .limit(1);
-
+}): Promise<boolean> {
+  const { taskId, status, providerTaskId, taskResult } = params;
+  const task = await findTask(taskId);
   if (!task) throw new Error('Task not found');
 
-  // Update task
-  const updateData: any = { status };
-  if (taskResult) {
-    updateData.taskResult = JSON.stringify(taskResult);
-  }
+  const refund =
+    (status === AITaskStatus.FAILED || status === AITaskStatus.CANCELED) &&
+    creditIdOf(task)
+      ? await planRevoke(creditIdOf(task)!)
+      : null;
 
-  await db().update(aiTask).set(updateData).where(eq(aiTask.id, taskId));
-
-  // Revoke credits on failure
-  if (status === AITaskStatus.FAILED && task.taskInfo) {
-    try {
-      const info = JSON.parse(task.taskInfo as string);
-      if (info.creditId) {
-        await revoke(info.creditId);
-      }
-    } catch {
-      // Ignore parse errors
-    }
+  try {
+    await atomic((q) => [
+      guard({
+        table: aiTask,
+        column: 'userId',
+        where: eq(aiTask.id, taskId),
+        require: inArray(aiTask.status, OPEN_STATUSES),
+        message: 'Task already finished',
+      }),
+      q
+        .update(aiTask)
+        .set({
+          status,
+          ...(providerTaskId ? { taskId: providerTaskId } : {}),
+          ...(taskResult ? { taskResult: JSON.stringify(taskResult) } : {}),
+        })
+        .where(eq(aiTask.id, taskId)),
+      ...(refund ? refund.steps(q) : []),
+    ]);
+    return true;
+  } catch (error) {
+    if (error instanceof AtomicGuardError) return false;
+    throw error;
   }
+}
+
+function creditIdOf(task: typeof aiTask.$inferSelect): string | undefined {
+  if (task.creditId) return task.creditId;
+  // Tasks created before `credit_id` was filled keep it in task_info.
+  try {
+    return JSON.parse(task.taskInfo || '{}').creditId;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Remove a finished task from its owner's lists. */
+export async function deleteTask(params: { taskId: string; userId: string }) {
+  await db()
+    .update(aiTask)
+    .set({ deletedAt: new Date() })
+    .where(
+      and(
+        eq(aiTask.id, params.taskId),
+        eq(aiTask.userId, params.userId),
+        inArray(aiTask.status, [
+          AITaskStatus.SUCCESS,
+          AITaskStatus.FAILED,
+          AITaskStatus.CANCELED,
+        ])
+      )
+    );
+}
+
+/** How many of a user's tasks match (for pagination and concurrency caps). */
+export async function countTasks(params: {
+  userId: string;
+  mediaType?: string;
+  open?: boolean;
+}): Promise<number> {
+  const [row] = await db()
+    .select({ total: count() })
+    .from(aiTask)
+    .where(
+      and(
+        eq(aiTask.userId, params.userId),
+        params.mediaType ? eq(aiTask.mediaType, params.mediaType) : undefined,
+        params.open ? inArray(aiTask.status, OPEN_STATUSES) : undefined,
+        isNull(aiTask.deletedAt)
+      )
+    );
+  return Number(row?.total ?? 0);
 }
 
 /**

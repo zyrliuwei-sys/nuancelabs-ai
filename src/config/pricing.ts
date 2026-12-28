@@ -44,8 +44,10 @@ export type PricingProduct = {
 };
 
 /**
- * Default demo catalog. Replace with your real products when launching.
- * Keys MUST match what the pricing UI sends as product_id.
+ * Studio plans and credit packs. Every price must stay above what the credits
+ * cost upstream (see src/config/generation-models.ts); tests/generations.test.ts
+ * checks that. The pricing section reads this catalog, so a change here also
+ * changes what the page shows.
  */
 export const pricingCatalog: Record<string, PricingProduct> = {
   starter_monthly: {
@@ -54,9 +56,9 @@ export const pricingCatalog: Record<string, PricingProduct> = {
     planName: 'Starter',
     description: 'Starter Monthly',
     type: PaymentType.SUBSCRIPTION,
-    priceInCents: 900,
+    priceInCents: 1900,
     currency: 'usd',
-    credits: 5000,
+    credits: 2000,
     plan: {
       name: 'Starter',
       interval: PaymentInterval.MONTH,
@@ -69,25 +71,21 @@ export const pricingCatalog: Record<string, PricingProduct> = {
     planName: 'Pro',
     description: 'Pro Monthly',
     type: PaymentType.SUBSCRIPTION,
-    priceInCents: 2900,
+    priceInCents: 4900,
     currency: 'usd',
-    credits: 50000,
+    credits: 6000,
     plan: { name: 'Pro', interval: PaymentInterval.MONTH, intervalCount: 1 },
   },
-  enterprise_monthly: {
-    productId: 'enterprise_monthly',
-    productName: 'Enterprise',
-    planName: 'Enterprise',
-    description: 'Enterprise Monthly',
+  studio_monthly: {
+    productId: 'studio_monthly',
+    productName: 'Studio',
+    planName: 'Studio',
+    description: 'Studio Monthly',
     type: PaymentType.SUBSCRIPTION,
     priceInCents: 9900,
     currency: 'usd',
-    credits: 500000,
-    plan: {
-      name: 'Enterprise',
-      interval: PaymentInterval.MONTH,
-      intervalCount: 1,
-    },
+    credits: 13500,
+    plan: { name: 'Studio', interval: PaymentInterval.MONTH, intervalCount: 1 },
   },
   starter_yearly: {
     productId: 'starter_yearly',
@@ -95,9 +93,9 @@ export const pricingCatalog: Record<string, PricingProduct> = {
     planName: 'Starter',
     description: 'Starter Yearly',
     type: PaymentType.SUBSCRIPTION,
-    priceInCents: 8600,
+    priceInCents: 18200,
     currency: 'usd',
-    credits: 60000,
+    credits: 24000,
     plan: { name: 'Starter', interval: PaymentInterval.YEAR, intervalCount: 1 },
   },
   pro_yearly: {
@@ -106,55 +104,51 @@ export const pricingCatalog: Record<string, PricingProduct> = {
     planName: 'Pro',
     description: 'Pro Yearly',
     type: PaymentType.SUBSCRIPTION,
-    priceInCents: 27800,
+    priceInCents: 47000,
     currency: 'usd',
-    credits: 600000,
+    credits: 72000,
     plan: { name: 'Pro', interval: PaymentInterval.YEAR, intervalCount: 1 },
   },
-  enterprise_yearly: {
-    productId: 'enterprise_yearly',
-    productName: 'Enterprise',
-    planName: 'Enterprise',
-    description: 'Enterprise Yearly',
+  studio_yearly: {
+    productId: 'studio_yearly',
+    productName: 'Studio',
+    planName: 'Studio',
+    description: 'Studio Yearly',
     type: PaymentType.SUBSCRIPTION,
     priceInCents: 95000,
     currency: 'usd',
-    credits: 6000000,
-    plan: {
-      name: 'Enterprise',
-      interval: PaymentInterval.YEAR,
-      intervalCount: 1,
-    },
+    credits: 162000,
+    plan: { name: 'Studio', interval: PaymentInterval.YEAR, intervalCount: 1 },
   },
-  starter_lifetime: {
-    productId: 'starter_lifetime',
-    productName: 'Starter',
-    planName: 'Starter Lifetime',
-    description: 'Starter Lifetime',
+  credits_small: {
+    productId: 'credits_small',
+    productName: 'Small pack',
+    planName: 'Small pack',
+    description: '1,000 credits',
     type: PaymentType.ONE_TIME,
-    priceInCents: 14900,
+    priceInCents: 1200,
     currency: 'usd',
-    credits: 100000,
+    credits: 1000,
   },
-  pro_lifetime: {
-    productId: 'pro_lifetime',
-    productName: 'Pro',
-    planName: 'Pro Lifetime',
-    description: 'Pro Lifetime',
+  credits_medium: {
+    productId: 'credits_medium',
+    productName: 'Medium pack',
+    planName: 'Medium pack',
+    description: '3,000 credits',
     type: PaymentType.ONE_TIME,
-    priceInCents: 49900,
+    priceInCents: 3200,
     currency: 'usd',
-    credits: 1000000,
+    credits: 3000,
   },
-  enterprise_lifetime: {
-    productId: 'enterprise_lifetime',
-    productName: 'Enterprise',
-    planName: 'Enterprise Lifetime',
-    description: 'Enterprise Lifetime',
+  credits_large: {
+    productId: 'credits_large',
+    productName: 'Large pack',
+    planName: 'Large pack',
+    description: '8,000 credits',
     type: PaymentType.ONE_TIME,
-    priceInCents: 199900,
+    priceInCents: 7900,
     currency: 'usd',
-    credits: 10000000,
+    credits: 8000,
   },
 
   // Guest posts (see src/modules/guest-posts). Published permanently, every

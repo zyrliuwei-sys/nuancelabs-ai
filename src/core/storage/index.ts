@@ -57,7 +57,10 @@ export interface StorageProvider {
   exists?: (options: { key: string; bucket?: string }) => Promise<boolean>;
 
   // get public url for key (optional)
-  getPublicUrl?: (options: { key: string; bucket?: string }) => string;
+  getPublicUrl?: (options: {
+    key: string;
+    bucket?: string;
+  }) => string | undefined;
 
   // upload file
   uploadFile(options: StorageUploadOptions): Promise<StorageUploadResult>;

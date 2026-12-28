@@ -2,22 +2,15 @@
 
 import { useMemo, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import {
-  Check,
-  Folder,
-  Folders,
-  Headphones,
-  Infinity as InfinityIcon,
-  Mail,
-  Puzzle,
-  Sparkles,
-  Terminal,
-  Zap,
-} from 'lucide-react';
 import { toast } from 'sonner';
 
 import { useSession } from '@/core/auth/client';
 import { useRouter } from '@/core/i18n/navigation';
+import {
+  generationCredits,
+  getGenerationModel,
+} from '@/config/generation-models';
+import { pricingCatalog } from '@/config/pricing';
 import { apiPost } from '@/lib/api-client';
 import { currentPathWithQuery } from '@/lib/redirect';
 import { m } from '@/paraglide/messages.js';
@@ -41,7 +34,17 @@ const ALL_PROVIDERS: PaymentProvider[] = [
   'wechat',
 ];
 
-export function Pricing({ title }: { title?: string } = {}) {
+const formatPrice = (cents: number) =>
+  `$${(cents / 100).toLocaleString('en-US')}`;
+
+// What "about N clips" on each plan counts.
+const clipModel = getGenerationModel('veo-3-1-lite')!;
+const clipCredits = generationCredits(clipModel, { resolution: '720p' });
+
+export function Pricing({
+  title,
+  as: Heading = 'h2',
+}: { title?: string; as?: 'h1' | 'h2' } = {}) {
   const router = useRouter();
   const { data: session } = useSession();
 
@@ -57,170 +60,97 @@ export function Pricing({ title }: { title?: string } = {}) {
     [configs]
   );
 
-  const starterFeatures = [
-    { icon: Folder, label: m['landing.pricing.feature_1_project']() },
-    { icon: Sparkles, label: m['landing.pricing.feature_5k_credits']() },
-    { icon: Mail, label: m['landing.pricing.feature_email_support']() },
-  ];
-  const proFeatures = [
-    { icon: Folders, label: m['landing.pricing.feature_unlimited_projects']() },
-    { icon: Sparkles, label: m['landing.pricing.feature_50k_credits']() },
-    { icon: Zap, label: m['landing.pricing.feature_priority_support']() },
-    { icon: Terminal, label: m['landing.pricing.feature_api_access']() },
-  ];
-  const enterpriseFeatures = [
-    { icon: Check, label: m['landing.pricing.feature_everything_pro']() },
-    {
-      icon: InfinityIcon,
-      label: m['landing.pricing.feature_unlimited_credits'](),
-    },
-    {
-      icon: Headphones,
-      label: m['landing.pricing.feature_dedicated_support'](),
-    },
-    { icon: Puzzle, label: m['landing.pricing.feature_custom_integrations']() },
+  // Prices and credits come from the catalog the checkout charges from.
+  const plan = (id: string, name: string, description: string): PricingPlan => {
+    const product = pricingCatalog[id];
+    const yearly = product.plan?.interval === 'year';
+    const monthly = yearly
+      ? pricingCatalog[id.replace('_yearly', '_monthly')]
+      : undefined;
+    const credits = product.credits.toLocaleString('en-US');
+    return {
+      id,
+      name,
+      description,
+      price: formatPrice(product.priceInCents),
+      originalPrice: monthly
+        ? formatPrice(monthly.priceInCents * 12)
+        : undefined,
+      interval: product.plan ? (yearly ? 'yr' : 'mo') : undefined,
+      featured: id.startsWith('pro_') || id === 'credits_medium',
+      features: [
+        !product.plan
+          ? m['landing.pricing.credits_once']({ credits })
+          : yearly
+            ? m['landing.pricing.credits_year']({ credits })
+            : m['landing.pricing.credits_month']({ credits }),
+        m['landing.pricing.clips']({
+          count: Math.floor(product.credits / clipCredits).toLocaleString(
+            'en-US'
+          ),
+          model: clipModel.name,
+        }),
+        m['landing.pricing.all_models'](),
+        m['landing.pricing.no_expiry'](),
+      ],
+      buttonText: product.plan
+        ? m['landing.pricing.choose']({ name })
+        : m['landing.pricing.buy_pack'](),
+      productId: product.productId,
+      priceInCents: product.priceInCents,
+      currency: product.currency,
+      credits: product.credits,
+      plan: product.plan,
+    };
+  };
+  const tiers = (interval: 'monthly' | 'yearly') => [
+    plan(
+      `starter_${interval}`,
+      m['landing.pricing.starter'](),
+      m['landing.pricing.starter_desc']()
+    ),
+    plan(
+      `pro_${interval}`,
+      m['landing.pricing.pro'](),
+      m['landing.pricing.pro_desc']()
+    ),
+    plan(
+      `studio_${interval}`,
+      m['landing.pricing.studio'](),
+      m['landing.pricing.studio_desc']()
+    ),
   ];
 
   const groups: PricingGroup[] = [
     {
       key: 'monthly',
       label: m['landing.pricing.monthly'](),
-      plans: [
-        {
-          id: 'starter-monthly',
-          name: m['landing.pricing.starter'](),
-          description: m['landing.pricing.starter_desc'](),
-          price: '$9',
-          interval: 'mo',
-          features: starterFeatures,
-          productId: 'starter_monthly',
-          priceInCents: 900,
-          currency: 'usd',
-          credits: 5000,
-          plan: { name: 'Starter', interval: 'month', intervalCount: 1 },
-        },
-        {
-          id: 'pro-monthly',
-          name: m['landing.pricing.pro'](),
-          description: m['landing.pricing.pro_desc'](),
-          price: '$29',
-          interval: 'mo',
-          featured: true,
-          badge: m['landing.pricing.popular'](),
-          features: proFeatures,
-          productId: 'pro_monthly',
-          priceInCents: 2900,
-          currency: 'usd',
-          credits: 50000,
-          plan: { name: 'Pro', interval: 'month', intervalCount: 1 },
-        },
-        {
-          id: 'enterprise-monthly',
-          name: m['landing.pricing.enterprise'](),
-          description: m['landing.pricing.enterprise_desc'](),
-          price: '$99',
-          interval: 'mo',
-          features: enterpriseFeatures,
-          productId: 'enterprise_monthly',
-          priceInCents: 9900,
-          currency: 'usd',
-          credits: 500000,
-          plan: { name: 'Enterprise', interval: 'month', intervalCount: 1 },
-        },
-      ],
+      plans: tiers('monthly'),
     },
     {
       key: 'yearly',
       label: m['landing.pricing.yearly'](),
-      plans: [
-        {
-          id: 'starter-yearly',
-          name: m['landing.pricing.starter'](),
-          description: m['landing.pricing.starter_desc'](),
-          price: '$86',
-          originalPrice: '$108',
-          interval: 'yr',
-          features: starterFeatures,
-          productId: 'starter_yearly',
-          priceInCents: 8600,
-          currency: 'usd',
-          credits: 60000,
-          plan: { name: 'Starter', interval: 'year', intervalCount: 1 },
-        },
-        {
-          id: 'pro-yearly',
-          name: m['landing.pricing.pro'](),
-          description: m['landing.pricing.pro_desc'](),
-          price: '$278',
-          originalPrice: '$348',
-          interval: 'yr',
-          featured: true,
-          badge: m['landing.pricing.popular'](),
-          features: proFeatures,
-          productId: 'pro_yearly',
-          priceInCents: 27800,
-          currency: 'usd',
-          credits: 600000,
-          plan: { name: 'Pro', interval: 'year', intervalCount: 1 },
-        },
-        {
-          id: 'enterprise-yearly',
-          name: m['landing.pricing.enterprise'](),
-          description: m['landing.pricing.enterprise_desc'](),
-          price: '$950',
-          originalPrice: '$1,188',
-          interval: 'yr',
-          features: enterpriseFeatures,
-          productId: 'enterprise_yearly',
-          priceInCents: 95000,
-          currency: 'usd',
-          credits: 6000000,
-          plan: { name: 'Enterprise', interval: 'year', intervalCount: 1 },
-        },
-      ],
+      plans: tiers('yearly'),
     },
     {
-      key: 'lifetime',
-      label: m['landing.pricing.lifetime'](),
+      key: 'packs',
+      label: m['landing.pricing.packs'](),
       plans: [
-        {
-          id: 'starter-lifetime',
-          name: m['landing.pricing.starter'](),
-          description: m['landing.pricing.starter_desc'](),
-          price: '$149',
-          features: starterFeatures,
-          productId: 'starter_lifetime',
-          priceInCents: 14900,
-          currency: 'usd',
-          credits: 100000,
-          buttonText: m['landing.pricing.buy_lifetime'](),
-        },
-        {
-          id: 'pro-lifetime',
-          name: m['landing.pricing.pro'](),
-          description: m['landing.pricing.pro_desc'](),
-          price: '$499',
-          features: proFeatures,
-          featured: true,
-          badge: m['landing.pricing.best_value'](),
-          productId: 'pro_lifetime',
-          priceInCents: 49900,
-          currency: 'usd',
-          credits: 1000000,
-          buttonText: m['landing.pricing.buy_lifetime'](),
-        },
-        {
-          id: 'enterprise-lifetime',
-          name: m['landing.pricing.enterprise'](),
-          description: m['landing.pricing.enterprise_desc'](),
-          price: '$1,999',
-          features: enterpriseFeatures,
-          productId: 'enterprise_lifetime',
-          priceInCents: 199900,
-          currency: 'usd',
-          credits: 10000000,
-          buttonText: m['landing.pricing.buy_lifetime'](),
-        },
+        plan(
+          'credits_small',
+          m['landing.pricing.pack_small'](),
+          m['landing.pricing.pack_desc']()
+        ),
+        plan(
+          'credits_medium',
+          m['landing.pricing.pack_medium'](),
+          m['landing.pricing.pack_desc']()
+        ),
+        plan(
+          'credits_large',
+          m['landing.pricing.pack_large'](),
+          m['landing.pricing.pack_desc']()
+        ),
       ],
     },
   ];
@@ -295,16 +225,13 @@ export function Pricing({ title }: { title?: string } = {}) {
   }
 
   return (
-    <section
-      id="pricing"
-      className="border-border border-t px-4 py-24 sm:py-32"
-    >
-      <div className="mx-auto max-w-5xl">
-        <div className="mb-20 text-center">
-          <h2 className="font-serif text-4xl font-normal tracking-tight sm:text-5xl">
+    <section id="pricing" className="px-4 pt-24 sm:px-6 sm:pt-36">
+      <div className="mx-auto max-w-[1352px]">
+        <div className="mb-10">
+          <Heading className="display text-3xl sm:text-5xl">
             {title ?? m['landing.pricing.title']()}
-          </h2>
-          <p className="text-muted-foreground mt-5">
+          </Heading>
+          <p className="text-muted-foreground mt-5 max-w-2xl text-lg leading-relaxed">
             {m['landing.pricing.description']()}
           </p>
         </div>

@@ -1,7 +1,9 @@
 import { createFileRoute, Outlet } from '@tanstack/react-router';
 import {
+  Clapperboard,
   Coins,
   CreditCard,
+  Film,
   Home,
   Key,
   LayoutDashboard,
@@ -33,6 +35,16 @@ function SettingsLayout() {
       href: '/settings',
       label: m['settings.nav.overview'](),
       icon: LayoutDashboard,
+    },
+    {
+      href: '/create',
+      label: m['studio.nav_create'](),
+      icon: Clapperboard,
+    },
+    {
+      href: '/settings/creations',
+      label: m['studio.creations'](),
+      icon: Film,
     },
     {
       href: '/settings/profile',

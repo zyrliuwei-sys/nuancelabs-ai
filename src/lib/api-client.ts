@@ -98,3 +98,19 @@ export async function apiGetAll<T>(base: string): Promise<T[]> {
     if (res.items.length < pageSize || items.length >= res.total) return items;
   }
 }
+
+/** Upload one image to site storage and return its public URL. */
+export async function uploadImage(file: File): Promise<string> {
+  const body = new FormData();
+  body.append('files', file);
+  // No Content-Type header: the browser adds the multipart boundary.
+  const res = await fetch('/api/storage/upload-image', {
+    method: 'POST',
+    body,
+  });
+  const json = await res.json().catch(() => null);
+  const url = json?.data?.urls?.[0];
+  if (json?.code !== 0 || !url)
+    throw new ApiError(json?.code ?? -1, json?.message || 'Upload failed');
+  return url;
+}
