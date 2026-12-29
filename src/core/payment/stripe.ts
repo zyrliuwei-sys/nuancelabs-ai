@@ -33,7 +33,17 @@ export interface StripeConfigs extends PaymentConfigs {
   apiVersion?: string;
   allowedPaymentMethods?: string[];
   allowPromotionCodes?: boolean;
+  /** Name and square icon (https) at the top of the checkout page. Without
+   * them it shows the Stripe account's own, which several sites may share. */
+  brandName?: string;
+  brandIconUrl?: string;
 }
+
+/** The first API version with `branding_settings`; the SDK pins an older one. */
+const BRANDING_API_VERSION = '2025-09-30.clover';
+
+/** Subscription states this app stores; see buildSubscriptionInfo. */
+const HANDLED_SUBSCRIPTION_STATUSES = ['active', 'canceled'];
 
 /**
  * Stripe payment provider implementation
@@ -122,7 +132,27 @@ export class StripeProvider implements PaymentProvider {
             quantity: 1,
           },
         ],
+        // Charge the catalog price in its own currency, not a converted one.
+        adaptive_pricing: { enabled: false },
       };
+
+      if (order.type === PaymentType.SUBSCRIPTION) {
+        // Newer API versions default to flexible billing; keep it as it was.
+        sessionParams.subscription_data = { billing_mode: { type: 'classic' } };
+      }
+
+      const { brandName, brandIconUrl } = this.configs;
+      if (brandName) {
+        // Not in this SDK's types yet.
+        Object.assign(sessionParams, {
+          branding_settings: {
+            display_name: brandName,
+            ...(brandIconUrl?.startsWith('https://') && {
+              icon: { type: 'url', url: brandIconUrl },
+            }),
+          },
+        });
+      }
 
       // pre-set promotion code
       if (order.discount && order.discount.code) {
@@ -191,7 +221,10 @@ export class StripeProvider implements PaymentProvider {
         sessionParams.cancel_url = order.cancelUrl;
       }
 
-      const session = await this.client.checkout.sessions.create(sessionParams);
+      const session = await this.client.checkout.sessions.create(
+        sessionParams,
+        brandName ? { apiVersion: BRANDING_API_VERSION } : undefined
+      );
       if (!session.id || !session.url) {
         throw new Error('create payment failed');
       }
@@ -271,6 +304,12 @@ export class StripeProvider implements PaymentProvider {
           event.data.object as Stripe.Response<Stripe.Invoice>
         );
       } else if (eventType === PaymentEventType.SUBSCRIBE_UPDATED) {
+        // Stripe sends every subscription of the account, other sites' too. A
+        // failed charge (past_due…) is not an error: Stripe keeps retrying it.
+        const { status } = event.data.object as Stripe.Subscription;
+        if (!HANDLED_SUBSCRIPTION_STATUSES.includes(status)) {
+          throw new WebhookIgnoredError(`Subscription is ${status}`);
+        }
         paymentSession = await this.buildPaymentSessionFromSubscription(
           event.data.object as Stripe.Response<Stripe.Subscription>
         );
