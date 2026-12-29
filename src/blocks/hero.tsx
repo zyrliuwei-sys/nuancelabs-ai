@@ -50,23 +50,14 @@ export function Hero() {
   const [play, setPlay] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
-  // On small screens the poster is the first paint. Only fetch a clip on
-  // request. Also respect reduced motion, data saver and slow connections.
+  // The poster paints first, then the clip plays by itself on every screen.
+  // Only a visitor who asked for less motion or less data has to press play.
   useEffect(() => {
-    const media = matchMedia(
-      '(min-width: 48rem) and (prefers-reduced-motion: no-preference)'
-    );
+    const media = matchMedia('(prefers-reduced-motion: no-preference)');
     const connection = (
-      navigator as Navigator & {
-        connection?: { saveData?: boolean; effectiveType?: string };
-      }
+      navigator as Navigator & { connection?: { saveData?: boolean } }
     ).connection;
-    const update = () =>
-      setPlay(
-        media.matches &&
-          !connection?.saveData &&
-          !['slow-2g', '2g', '3g'].includes(connection?.effectiveType ?? '')
-      );
+    const update = () => setPlay(media.matches && !connection?.saveData);
     update();
     media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
