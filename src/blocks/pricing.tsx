@@ -20,6 +20,7 @@ import { track } from '@/lib/track';
 import { m } from '@/paraglide/messages.js';
 import { getLocale } from '@/paraglide/runtime.js';
 import { usePublicConfig } from '@/hooks/use-public-config';
+import { SignupOffer } from '@/blocks/signup-offer';
 import type { PaymentProvider } from '@/components/payment-provider-modal';
 import {
   PricingTable,
@@ -99,7 +100,7 @@ export function Pricing({
   as = 'h2',
 }: { title?: string; as?: 'h1' | 'h2' } = {}) {
   const router = useRouter();
-  const { data: session } = useSession();
+  const { data: session, isPending: sessionPending } = useSession();
 
   const { data: configsData } = usePublicConfig();
   const configs = configsData ?? {};
@@ -356,10 +357,15 @@ export function Pricing({
           title={title ?? m['landing.pricing.title']()}
           text={m['landing.pricing.description']()}
         />
+        {!sessionPending && !session?.user && (
+          <SignupOffer action className="mb-8 text-lg" />
+        )}
         <PricingTable
           groups={groups}
           defaultGroup="monthly"
           label={m['landing.pricing.switch']()}
+          moreText={m['landing.pricing.all_features']()}
+          lessText={m['common.show_less']()}
           pendingText={m['common.pricing.processing']()}
           loadingId={
             checkoutMutation.isPending || checkoutMutation.data?.checkout_url

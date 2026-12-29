@@ -14,7 +14,7 @@ export function About() {
         title={m['landing.about.title']()}
         text={m['landing.about.lead']()}
       />
-      <div className="mt-10 grid gap-x-0.75 gap-y-8 sm:mt-12 md:grid-cols-2">
+      <div className="mt-10 grid gap-x-0.75 gap-y-8 max-sm:gap-y-0 sm:mt-12 md:grid-cols-2">
         <figure>
           <MovingPicture
             src={sceneImage('wanderer')}
@@ -31,7 +31,7 @@ export function About() {
             src={sceneImage('astronaut')}
             clip={clipOf(sceneImage('astronaut'))}
             alt={m['landing.scenes.astronaut']()}
-            className={`${picture} object-[40%_50%]`}
+            className={`${picture} object-[40%_50%] max-sm:hidden`}
           />
           <figcaption className={caption}>
             {m['landing.about.focus']()}

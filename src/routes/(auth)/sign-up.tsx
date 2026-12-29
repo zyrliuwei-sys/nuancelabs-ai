@@ -12,6 +12,7 @@ import { privatePageHead } from '@/lib/seo';
 import { m } from '@/paraglide/messages.js';
 import { localizeHref } from '@/paraglide/runtime.js';
 import { usePublicConfig } from '@/hooks/use-public-config';
+import { SignupOffer } from '@/blocks/signup-offer';
 import { TextField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -181,6 +182,7 @@ function SignUpPage() {
             <CardTitle className="text-xl">
               <h1>{m['common.sign.sign_up_title']()}</h1>
             </CardTitle>
+            <SignupOffer />
           </CardHeader>
           <CardContent>
             {configsLoaded && !hasAnyMethod ? (

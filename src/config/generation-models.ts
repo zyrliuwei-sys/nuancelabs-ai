@@ -263,6 +263,16 @@ export function generationCredits(
   return Math.ceil(Number((rate * seconds * CREDIT_MULTIPLIER).toFixed(4)));
 }
 
+/** Default-size images these credits cover, whichever image model is picked. */
+export function imagesCovered(credits: number): number {
+  const costs = GENERATION_MODELS.filter(
+    (model) => model.mediaType === 'image'
+  ).map((model) =>
+    generationCredits(model, { resolution: model.defaultResolution })
+  );
+  return Math.floor(credits / Math.max(...costs));
+}
+
 /** The longest single clip a number of credits can pay for. */
 export function longestClip(
   credits: number,

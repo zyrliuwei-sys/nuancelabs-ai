@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 
+import { imagesCovered } from '@/config/generation-models';
 import { filterPublicConfigs, getAllConfigs } from '@/modules/config/service';
 import { getStoredFooterBadges } from '@/modules/footer-badges/service';
 import { respData } from '@/lib/resp';
@@ -69,6 +70,15 @@ async function GET({ request }: { request: Request }) {
     configs.email_verification_enabled === 'true' && emailConfigured
       ? 'true'
       : 'false';
+  // What a new account gets, for the sign-up and pricing copy.
+  if (configs.initial_credits_enabled === 'true') {
+    const images = imagesCovered(parseInt(configs.initial_credits_amount) || 0);
+    if (images > 0) {
+      result.signup_free_images = String(images);
+      const days = parseInt(configs.initial_credits_valid_days) || 0;
+      if (days > 0) result.signup_free_days = String(days);
+    }
+  }
   return respData(result, noStore);
 }
 

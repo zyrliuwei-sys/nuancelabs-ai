@@ -1,5 +1,6 @@
 import { betterAuth, type BetterAuthOptions } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { APIError } from 'better-auth/api';
 import { oneTap } from 'better-auth/plugins';
 
 import { db } from '@/core/db';
@@ -10,6 +11,7 @@ import { ResendProvider } from '@/core/email/resend';
 import { VerifyEmail } from '@/core/email/templates/verify-email';
 import { AUTH_SECRET_PLACEHOLDER, envConfigs } from '@/config';
 import * as schema from '@/config/db/schema';
+import { isDisposableEmail } from '@/config/disposable-email-domains';
 import { getAllConfigs } from '@/modules/config/service';
 import { grantForNewUser } from '@/modules/credits/service';
 import { linkVisitor } from '@/modules/operations/service';
@@ -26,6 +28,7 @@ import {
 } from '@/lib/cookie';
 import { getUuid } from '@/lib/hash';
 import { OPERATIONS_COOKIE, readVisitorCookie } from '@/lib/operations-cookie';
+import { m } from '@/paraglide/messages.js';
 
 function assertProductionAuthSecret() {
   // Only enforce at runtime in production.
@@ -315,6 +318,18 @@ export function getAuth(configs?: Record<string, string>) {
       user: {
         create: {
           before: async (userData: any, ctx: any) => {
+            // Throwaway mailboxes only matter while an account comes with
+            // free credits.
+            if (
+              isDisposableEmail(String(userData.email || '')) &&
+              (await getAllConfigs()).initial_credits_enabled === 'true'
+            ) {
+              throw new APIError('BAD_REQUEST', {
+                code: 'DISPOSABLE_EMAIL',
+                message: m['common.sign.disposable_email'](),
+              });
+            }
+
             const utm = (name: string) => {
               let value = getCookieFromCtx(ctx, name) || '';
               try {
@@ -389,6 +404,7 @@ export function getAuth(configs?: Record<string, string>) {
               await grantForNewUser({
                 userId: createdUser.id,
                 userEmail: createdUser.email,
+                ip: getClientIpFromCtx(ctx),
                 configs: all,
               });
             } catch (error) {

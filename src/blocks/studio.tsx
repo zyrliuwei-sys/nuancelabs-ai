@@ -391,13 +391,13 @@ export function Studio({
   return (
     <div className="grid w-full items-start border-t lg:grid-cols-[25rem_minmax(0,1fr)]">
       <form
-        className="flex min-w-0 flex-col overflow-hidden lg:sticky lg:top-18 lg:h-[calc(100dvh-4.5rem)] lg:border-r"
+        className="flex min-w-0 flex-col sm:overflow-hidden lg:sticky lg:top-18 lg:h-[calc(100dvh-4.5rem)] lg:border-r"
         onSubmit={(event) => {
           event.preventDefault();
           submit();
         }}
       >
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 sm:p-6">
+        <div className="min-h-0 flex-1 space-y-5 p-5 sm:overflow-y-auto sm:p-6">
           {!embedded && <h1 className="sr-only">{m['studio.title']()}</h1>}
           <div
             role="group"
@@ -430,7 +430,7 @@ export function Studio({
               <label htmlFor="prompt">{m['studio.prompt']()}</label>
               <Link
                 href="/prompts"
-                className="text-lit-text font-semibold underline-offset-4 hover:underline"
+                className="phone-tap text-lit-text font-semibold underline-offset-4 hover:underline"
               >
                 {m['studio.browse_prompts']()}
               </Link>
@@ -699,7 +699,7 @@ export function Studio({
             </label>
           )}
         </div>
-        <div className="shrink-0 px-5 pt-3 pb-4 sm:px-6">
+        <div className="max-sm:bg-background shrink-0 px-5 pt-3 pb-4 max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:border-t max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
           {short ? (
             <Link
               href="/pricing"

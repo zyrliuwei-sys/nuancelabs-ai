@@ -19,7 +19,7 @@ export function Uses() {
         title={m['landing.uses.title']()}
         text={m['landing.uses.description']()}
       />
-      <div className="mt-10 grid gap-x-5 gap-y-8 sm:mt-12 sm:grid-cols-2 lg:grid-cols-[1.05fr_0.85fr_1.35fr_1.35fr]">
+      <div className="phone-swipe mt-10 gap-x-5 gap-y-8 sm:mt-12 sm:grid sm:grid-cols-2 lg:grid-cols-[1.05fr_0.85fr_1.35fr_1.35fr]">
         {USES.map(({ id, image, position }) => (
           <article key={id}>
             <MovingPicture

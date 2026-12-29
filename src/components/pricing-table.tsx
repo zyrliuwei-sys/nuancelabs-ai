@@ -47,6 +47,8 @@ export function PricingTable({
   defaultGroup,
   label,
   pendingText,
+  moreText,
+  lessText,
   loadingId,
   onSelect,
 }: {
@@ -55,12 +57,16 @@ export function PricingTable({
   /** Accessible name of the switch. */
   label: string;
   pendingText: string;
+  /** A phone shows three features per plan and the rest behind this button. */
+  moreText: string;
+  lessText: string;
   /** The plan whose checkout is opening. */
   loadingId?: string | null;
   onSelect: (plan: PricingPlan) => void;
 }) {
   const name = useId();
   const [active, setActive] = useState(defaultGroup ?? groups[0].key);
+  const [allFeatures, setAllFeatures] = useState(false);
   const current = groups.find((group) => group.key === active) ?? groups[0];
 
   return (
@@ -113,7 +119,7 @@ export function PricingTable({
                 alt=""
                 loading="lazy"
                 decoding="async"
-                className="mb-5 h-32 w-full rounded-sm object-cover"
+                className="mb-5 h-32 w-full rounded-sm object-cover max-sm:hidden"
                 style={{ objectPosition: plan.image.position }}
               />
             )}
@@ -194,7 +200,13 @@ export function PricingTable({
 
             <ul className="mt-5 space-y-2.5">
               {plan.features.map((feature, index) => (
-                <li key={index} className="flex gap-3 leading-snug">
+                <li
+                  key={index}
+                  className={cn(
+                    'flex gap-3 leading-snug',
+                    index > 2 && !allFeatures && 'max-sm:hidden'
+                  )}
+                >
                   <Check
                     aria-hidden
                     className="text-lit-text mt-0.5 size-4.5 shrink-0"
@@ -203,6 +215,17 @@ export function PricingTable({
                 </li>
               ))}
             </ul>
+            {plan.features.length > 3 && (
+              <button
+                type="button"
+                aria-expanded={allFeatures}
+                aria-label={`${allFeatures ? lessText : moreText}: ${plan.name}`}
+                className="focus-visible:ring-ring mt-2 min-h-10 self-start underline underline-offset-4 outline-none focus-visible:ring-2 sm:hidden"
+                onClick={() => setAllFeatures(!allFeatures)}
+              >
+                {allFeatures ? lessText : moreText}
+              </button>
+            )}
           </article>
         ))}
       </div>

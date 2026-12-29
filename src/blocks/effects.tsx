@@ -19,7 +19,10 @@ const PICKS = [
   { id: 'poster-design', position: 'object-center' },
 ];
 
-/** Eight tall frames across the screen; the one pointed at opens wider. */
+/**
+ * Eight tall frames across the screen; the one pointed at opens wider. A phone
+ * shows the first four.
+ */
 export function Effects() {
   return (
     <section id="effects" className="section-gap">
@@ -30,10 +33,13 @@ export function Effects() {
         />
       </div>
       <ul className="mt-10 grid grid-cols-2 gap-x-0.75 gap-y-5 sm:mt-12 lg:flex">
-        {PICKS.map(({ id, position }) => (
+        {PICKS.map(({ id, position }, index) => (
           <li
             key={id}
-            className="min-w-0 transition-[flex-grow] duration-500 motion-reduce:transition-none lg:flex-1 lg:focus-within:grow-[2.4] lg:hover:grow-[2.4]"
+            className={cn(
+              'min-w-0 transition-[flex-grow] duration-500 motion-reduce:transition-none lg:flex-1 lg:focus-within:grow-[2.4] lg:hover:grow-[2.4]',
+              index > 3 && 'max-sm:hidden'
+            )}
           >
             <Link
               href={`/effects/${id}`}

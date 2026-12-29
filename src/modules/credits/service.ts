@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import {
   and,
   asc,
@@ -19,6 +20,7 @@ import {
   guard,
   type AtomicStep,
 } from '@/core/db/atomic';
+import { envConfigs } from '@/config';
 import { credit } from '@/config/db/schema';
 import { getSnowId, getUuid } from '@/lib/hash';
 
@@ -100,12 +102,15 @@ export async function grant(params: {
   subscriptionNo?: string;
   scene?: string;
   expiresAt?: Date | null;
+  /** Fixed keys for a grant that may happen only once. */
+  id?: string;
+  transactionNo?: string;
 }) {
   const newCredit: NewCredit = {
-    id: getUuid(),
+    id: params.id || getUuid(),
     userId: params.userId,
     userEmail: params.userEmail || '',
-    transactionNo: getSnowId(),
+    transactionNo: params.transactionNo || getSnowId(),
     transactionType: CreditTransactionType.GRANT,
     transactionScene: params.scene || CreditTransactionScene.GIFT,
     credits: params.credits,
@@ -403,12 +408,56 @@ export async function revoke(consumeCreditId: string) {
 
 // --- Auto-grant for new user ---
 
+/** Accounts from one network that get signup credits on the same (UTC) day. */
+export const SIGNUP_GRANTS_PER_IP = 2;
+
+/** One mailbox, one key: `+tags` and Gmail dots don't make a new person. */
+export function mailboxKey(email: string): string {
+  const [local, domain = ''] = email.trim().toLowerCase().split('@');
+  const name = local.split('+')[0];
+  return domain === 'gmail.com' || domain === 'googlemail.com'
+    ? `${name.replaceAll('.', '')}@gmail.com`
+    : `${name}@${domain}`;
+}
+
+/** An IPv6 customer owns a whole /64, so that is what counts as one network. */
+export function networkKey(ip: string): string {
+  const value = ip.trim().toLowerCase().split('%')[0];
+  const mapped = value.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+  if (mapped) return mapped[1];
+  if (!value.includes(':')) return value || 'unknown';
+  const [head, tail] = value.split('::');
+  const groups = head ? head.split(':') : [];
+  if (tail !== undefined) {
+    const end = tail ? tail.split(':') : [];
+    while (groups.length + end.length < 8) groups.push('0');
+    groups.push(...end);
+  }
+  return groups
+    .slice(0, 4)
+    .map((group) => group.replace(/^0+(?=.)/, ''))
+    .join(':');
+}
+
+// Keyed, so an id shown on the credits page can't be turned back into an IP.
+const signupHash = (value: string) =>
+  createHmac('sha256', envConfigs.auth_secret)
+    .update(`signup-credits:${value}`)
+    .digest('hex')
+    .slice(0, 32);
+
+/**
+ * Signup credits, once per mailbox and at most SIGNUP_GRANTS_PER_IP times a
+ * day per network. Both limits are unique keys on the credit row itself (its
+ * id and transaction number), so parallel signups can't get past them.
+ */
 export async function grantForNewUser(params: {
   userId: string;
-  userEmail?: string;
+  userEmail: string;
+  ip: string;
   configs: Record<string, string>;
 }) {
-  const { userId, userEmail, configs } = params;
+  const { userId, userEmail, ip, configs } = params;
 
   if (configs.initial_credits_enabled !== 'true') return;
 
@@ -422,14 +471,40 @@ export async function grantForNewUser(params: {
     creditsValidDays: validDays,
   });
 
-  return grant({
-    userId,
-    userEmail,
-    credits,
-    description,
-    scene: CreditTransactionScene.GIFT,
-    expiresAt,
-  });
+  const id = `signup_${signupHash(mailboxKey(userEmail))}`;
+  const day = new Date().toISOString().slice(0, 10).replaceAll('-', '');
+  const network = signupHash(networkKey(ip));
+
+  for (let slot = 1; slot <= SIGNUP_GRANTS_PER_IP; slot++) {
+    const transactionNo = `signup_${day}_${network}_${slot}`;
+    const taken = async () => {
+      const rows: { id: string }[] = await db()
+        .select({ id: credit.id })
+        .from(credit)
+        .where(or(eq(credit.id, id), eq(credit.transactionNo, transactionNo)));
+      return rows;
+    };
+    let rows = await taken();
+    if (!rows.length) {
+      try {
+        return await grant({
+          id,
+          transactionNo,
+          userId,
+          userEmail,
+          credits,
+          description,
+          scene: CreditTransactionScene.GIFT,
+          expiresAt,
+        });
+      } catch (error) {
+        // Lost a race for the key, or a real failure?
+        rows = await taken();
+        if (!rows.length) throw error;
+      }
+    }
+    if (rows.some((row) => row.id === id)) return; // this mailbox had its gift
+  }
 }
 
 // --- History ---

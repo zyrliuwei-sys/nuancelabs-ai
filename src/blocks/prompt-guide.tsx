@@ -24,7 +24,7 @@ export function PromptGuide() {
           title={m['landing.guide.title']()}
           text={m['landing.guide.description']()}
         />
-        <div className="mt-10 grid gap-x-8 gap-y-6.5 sm:mt-12 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="phone-swipe mt-10 gap-x-8 gap-y-6.5 sm:mt-12 sm:grid sm:grid-cols-2 lg:grid-cols-4">
           {DETAILS.map((id) => (
             <div key={id} className="border-t pt-4">
               <h3 className="display type-h3">

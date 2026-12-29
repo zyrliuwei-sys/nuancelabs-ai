@@ -480,6 +480,38 @@
 /* Space above a section; each one brings its own, none has any below. */
 @utility section-gap {
   padding-top: clamp(4rem, 7vw, 6.5rem);
+  /* A phone's gap is smaller than the sticky header. */
+  @media (width < 40rem) {
+    scroll-margin-top: 2rem;
+  }
+}
+/* On a phone a row of cards is swiped sideways, out to the screen's edges.
+   Each card is a little narrower than the screen, so the next one shows. */
+@utility phone-swipe {
+  @media (width < 40rem) {
+    display: flex;
+    overflow-x: auto;
+    margin-inline: calc(50% - 50vw);
+    padding-inline: max(1.25rem, 50vw - 50%);
+    scroll-padding-inline: 1.25rem;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    & > * {
+      flex: 0 0 80%;
+      scroll-snap-align: start;
+    }
+  }
+}
+/* A text link that is as tall as a fingertip, without moving the layout. */
+@utility phone-tap {
+  @media (width < 40rem) {
+    position: relative;
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -0.625rem -0.25rem;
+    }
+  }
 }
 /* The lower part of a full-bleed picture dissolves into the page. */
 @utility fade-to-page {
