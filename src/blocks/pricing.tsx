@@ -320,7 +320,8 @@ export function Pricing({
     });
     if (!session?.user) {
       const callbackUrl = encodeURIComponent(currentPathWithQuery('/pricing'));
-      router.push(`/sign-in?callbackUrl=${callbackUrl}`);
+      // Most likely a new customer; the sign-up page links to sign-in.
+      router.push(`/sign-up?callbackUrl=${callbackUrl}`);
       return;
     }
 

@@ -277,7 +277,9 @@ export function Studio({
     },
   });
 
-  function goToSignIn() {
+  // Someone without a session who wants to create is most likely new. The
+  // sign-up page links to sign-in and keeps the way back for everyone else.
+  function goToAuth(page: 'sign-up' | 'sign-in' = 'sign-up') {
     saveStudioDraft({
       tab,
       prompt,
@@ -287,12 +289,12 @@ export function Studio({
       audio: needsSound,
     });
     router.push(
-      `/sign-in?callbackUrl=${encodeURIComponent(currentPathWithQuery('/create'))}`
+      `/${page}?callbackUrl=${encodeURIComponent(currentPathWithQuery('/create'))}`
     );
   }
 
   function submit() {
-    if (!signedIn) return goToSignIn();
+    if (!signedIn) return goToAuth();
     if (!prompt.trim()) {
       toast.error(m['studio.prompt_required']());
       promptRef.current?.focus();
@@ -313,7 +315,7 @@ export function Studio({
     if (soundRef.current) soundRef.current.value = '';
     if (!file) return;
     if (!signedIn) {
-      toast.message(m['studio.sign_in_to_upload_sound']());
+      toast.message(m['studio.sign_up_to_upload_sound']());
       return;
     }
     if (file.size > MAX_AUDIO_BYTES) {
@@ -327,7 +329,7 @@ export function Studio({
     if (fileRef.current) fileRef.current.value = '';
     if (!file) return;
     if (!signedIn) {
-      toast.message(m['studio.sign_in_to_upload']());
+      toast.message(m['studio.sign_up_to_upload']());
       return;
     }
     const format = file.type.replace('image/', '').replace('jpeg', 'jpg');
@@ -725,7 +727,7 @@ export function Studio({
                   ? versions > 1
                     ? m['studio.generate_images']({ count: versions })
                     : tDynamic(`studio.generate_${type}`)
-                  : m['studio.sign_in']()}
+                  : m['studio.sign_up']()}
             </button>
           )}
           <p className="text-muted-foreground mt-2.5 flex justify-between gap-4">
@@ -774,7 +776,11 @@ export function Studio({
             <p className="text-muted-foreground">
               {m['studio.history_signed_out']()}
             </p>
-            <Button variant="outline" className="mt-4" onClick={goToSignIn}>
+            <Button
+              variant="outline"
+              className="mt-4"
+              onClick={() => goToAuth('sign-in')}
+            >
               {m['studio.history_sign_in']()}
             </Button>
           </div>
