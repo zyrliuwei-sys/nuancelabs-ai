@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Pause, Play } from 'lucide-react';
 
 import { tDynamic } from '@/core/i18n/dynamic';
 import { useRouter } from '@/core/i18n/navigation';
@@ -51,7 +50,7 @@ export function Hero() {
   const [loaded, setLoaded] = useState(false);
 
   // The poster paints first, then the clip plays by itself on every screen.
-  // Only a visitor who asked for less motion or less data has to press play.
+  // A visitor who asked for less motion or less data keeps the still picture.
   useEffect(() => {
     const media = matchMedia('(prefers-reduced-motion: no-preference)');
     const connection = (
@@ -123,24 +122,6 @@ export function Hero() {
           />
         )}
         <div aria-hidden className="fade-to-page" />
-        {clip && (
-          <div className="pad absolute inset-x-0 top-24 flex justify-end">
-            <button
-              type="button"
-              className="bg-background/75 text-foreground focus-visible:ring-ring hover:bg-background grid size-11 place-items-center rounded-full backdrop-blur-sm focus-visible:ring-2"
-              onClick={() => setPlay(!play)}
-              aria-label={
-                play ? m['landing.hero.pause']() : m['landing.hero.play']()
-              }
-            >
-              {play ? (
-                <Pause className="size-5" />
-              ) : (
-                <Play className="size-5" />
-              )}
-            </button>
-          </div>
-        )}
       </div>
       <div className="pad relative -mt-30 sm:-mt-48">
         <div className="grid items-end gap-x-10 gap-y-3.5 lg:grid-cols-[8fr_4fr]">
