@@ -34,6 +34,7 @@ import { useAppearance } from '@/hooks/use-appearance';
 import { useCookieConsent } from '@/hooks/use-cookie-consent';
 import { CookieConsent } from '@/blocks/cookie-consent';
 import { Ads } from '@/components/analytics/ads';
+import { Clarity } from '@/components/analytics/clarity';
 import { GoogleAnalytics } from '@/components/analytics/google-analytics';
 import { OperationsTracker } from '@/components/analytics/operations-tracker';
 import { Plausible } from '@/components/analytics/plausible';
@@ -105,6 +106,7 @@ const getAnalyticsConfigs = createServerFn().handler(async () => {
       ? parseCookieConsent(getCookie('cookie_consent'))
       : null,
     gaId: configs.google_analytics_id?.trim() || '',
+    clarityId: configs.clarity_project_id?.trim() || '',
     plausibleDomain: plausibleOff ? '' : configs.plausible_domain?.trim() || '',
     plausibleSrc,
     adsenseCode: configs.adsense_code?.trim() || '',
@@ -210,6 +212,13 @@ function RootComponent() {
           <Plausible
             domain={analytics.plausibleDomain}
             src={analytics.plausibleSrc || undefined}
+          />
+        ) : null}
+        {analytics?.clarityId ? (
+          <Clarity
+            projectId={analytics.clarityId}
+            allowed={!consentEnabled || consent === 'accepted'}
+            consentMode={consentEnabled}
           />
         ) : null}
         {analytics?.adsenseCode ? (

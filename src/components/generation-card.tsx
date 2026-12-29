@@ -31,7 +31,10 @@ export function GenerationCard({
   const ratio = Math.max((w || 16) / (h || 9), 0.8);
 
   return (
-    <article className="bg-card flex flex-col overflow-hidden">
+    <article
+      className="bg-card flex flex-col overflow-hidden"
+      data-clarity-mask="True"
+    >
       <div
         className="bg-muted relative w-full overflow-hidden"
         style={{ aspectRatio: ratio }}

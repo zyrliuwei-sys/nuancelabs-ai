@@ -464,6 +464,7 @@ export function Studio({
               {image ? (
                 <div className="bg-muted relative overflow-hidden rounded-md">
                   <img
+                    data-clarity-mask="True"
                     src={image.preview}
                     alt=""
                     className="mx-auto max-h-48 object-contain"

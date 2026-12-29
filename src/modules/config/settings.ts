@@ -224,10 +224,16 @@ export function getSettingGroups(): SettingGroup[] {
       tab: 'analytics',
     },
     {
+      name: 'clarity',
+      title: 'Microsoft Clarity',
+      description: 'Heatmaps and session recordings of the public pages',
+      tab: 'analytics',
+    },
+    {
       name: 'cookie_consent',
       title: 'Cookie Consent',
       description:
-        'Show a cookie banner to visitors. Until they accept, Google Analytics runs in Consent Mode (no cookies) and the AdSense script is not loaded. Plausible is cookieless and unaffected.',
+        'Show a cookie banner to visitors. Until they accept, Google Analytics runs in Consent Mode (no cookies) and the AdSense and Clarity scripts are not loaded. Plausible is cookieless and unaffected.',
       tab: 'analytics',
     },
 
@@ -1071,12 +1077,23 @@ export function getSettings(): Setting[] {
       tab: 'analytics',
     },
 
+    // ─── Analytics / Microsoft Clarity ───────────────────────────────
+    {
+      name: 'clarity_project_id',
+      title: 'Project ID',
+      type: 'text',
+      placeholder: 'abcde12345',
+      tip: 'The part after /projects/view/ in your Clarity dashboard URL',
+      group: 'clarity',
+      tab: 'analytics',
+    },
+
     // ─── Analytics / Cookie Consent ──────────────────────────────────
     {
       name: 'cookie_consent_enabled',
       title: 'Enable Cookie Banner',
       type: 'switch',
-      tip: 'Recommended if you serve visitors in the EU/UK and use Google Analytics or AdSense',
+      tip: 'Recommended if you serve visitors in the EU/UK and use Google Analytics, Clarity or AdSense',
       group: 'cookie_consent',
       tab: 'analytics',
     },

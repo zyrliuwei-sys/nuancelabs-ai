@@ -256,6 +256,12 @@ test('the admin order edit can only close unpaid orders', async () => {
   assert.equal(row.status, 'paid');
 });
 
+test('a Clarity project ID cannot carry anything but an ID', () => {
+  assert.equal(isValidEmbedSetting('clarity_project_id', 'abcde12345'), true);
+  for (const value of ['abc', '../evil', 'abcde12345?x=1', "a';alert(1)//"])
+    assert.equal(isValidEmbedSetting('clarity_project_id', value), false);
+});
+
 test('the Plausible script must come from plausible.io or a deployment-listed host', () => {
   assert.equal(
     isValidEmbedSetting(

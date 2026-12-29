@@ -140,7 +140,7 @@ export function AppLayout({
   }
 
   return (
-    <SidebarProvider>
+    <SidebarProvider data-clarity-mask="True">
       <AppSidebar
         variant={appearance.sidebarVariant}
         collapsible={appearance.sidebarCollapsible}
